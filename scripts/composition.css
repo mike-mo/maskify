@@ -48,7 +48,7 @@ figure { margin: 0; }
 .marker-note { position: absolute; top: 481px; left: 56px; width: 560px; display: flex; align-items: center; gap: 22px; }
 .marker { display: flex; justify-content: center; padding-top: 12px; background: #d7f4f6; color: #076378; font-size: 57px; font-weight: 750; letter-spacing: -2px; width: 96px; height: 82px; border-radius: 12px; flex-shrink: 0; }
 .marker-note p { margin: 0; color: var(--muted); max-width: 360px; font-size: 21px; line-height: 1.55; }
-.popup { position: absolute; top: 117px; right: 75px; width: 398px; }
+.popup { position: absolute; top: 100px; right: 75px; width: 350px; }
 .popup-capture { border-radius: 12px; overflow: hidden; border: 1px solid #b9d2e3; box-shadow: 0 14px 32px #16496b18; }
 .popup img { width: 100%; height: auto; display: block; }
 .popup figcaption { margin: 20px 0 0; color: var(--muted); text-align: center; font-size: 16px; line-height: 1.5; }

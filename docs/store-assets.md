@@ -9,6 +9,7 @@ Maskify replaces email addresses on the current page with made-up ones for scree
 Open Maskify and click **Mask Emails**, or press **Alt+Shift+M**. It replaces addresses in page text, the current tab's title, email links, and form fields. Repeated addresses get the same replacement during that action.
 
 Features:
+- Choose **Fake Names** (default) or **Redacted**, a fixed 12-block bar that hides the original email length. Fake-name formatting options stay saved when redaction is selected.
 - 🌐 Choose a domain for the maskified addresses, or keep the `example.com` default.
 - ⚙️ Add a random number, a random initial, or the `***` marker. A preview shows the format as you change the options.
 - 💾 Click **Mask Emails** to apply your chosen format and save your preferences for next time.
@@ -26,6 +27,7 @@ Maskify cambia las direcciones de correo de la página por otras inventadas para
 Abre Maskify y pulsa **Enmascarar correos**, o usa **Alt+Shift+M**. Sustituye direcciones en el texto, el título de la pestaña actual, los enlaces de correo y los campos de formulario. La misma dirección recibe el mismo reemplazo durante esa acción.
 
 Funciones:
+- Elige **Nombres ficticios** (predeterminado) o **Censurado**, una barra fija de 12 bloques que oculta la longitud del correo original. Los ajustes de los nombres se conservan al elegir la censura.
 - 🌐 Elige un dominio para las direcciones sustituidas o conserva el predeterminado `example.com`.
 - ⚙️ Agrega un número aleatorio, una inicial aleatoria o el marcador `***`. La vista previa muestra el formato mientras cambias las opciones.
 - 💾 Pulsa **Enmascarar correos** para aplicar el formato elegido y guardar tus preferencias para la próxima vez.
@@ -53,6 +55,7 @@ How to test:
 4. Check page text, the tab title, email-link destinations, and form values or placeholders. Repeated occurrences of an address should receive the same replacement during that action.
 5. Activate masking again. Already-maskified addresses should stay unchanged. Newly added addresses can be masked in a later action; the mapping is not a persistent identity map across actions or page loads.
 6. Check **Alt+Shift+M**, which uses the same masking action with the saved preferences.
+7. Reload the page, choose **Redacted**, and click **Mask Emails**. Each address becomes a fixed 12-block bar, including in the tab title, links and fields. Fake-name controls are disabled but retain their values. Reopen the popup and check the saved style, then reload the page and check the shortcut. Redaction bars are not valid email addresses.
 
 Permissions:
 - `tabs`: the extension uses the Tabs API to identify the active tab and send it the masking command.
@@ -61,6 +64,7 @@ Permissions:
 Localization: The interface automatically uses English or Spanish based on the browser's language setting. No additional configuration is needed.
 
 Format options in the popup:
+- Masking style: **Fake Names** (default) or **Redacted** (12 full-block characters inheriting the surrounding text color, without revealing email length)
 - Domain for the maskified addresses (defaults to `example.com`, reserved for documentation under RFC 2606)
 - Optional random number, random initial, and `***` marker
 - Preview of the format as options change
@@ -153,8 +157,8 @@ is safe to submit or that the source application's stored records were changed.
 
 **Headline:** Choose the replacement format.
 
-**Supporting copy:** Set a domain and choose whether to add a number or a random
-initial.
+**Supporting copy:** Choose fake names or redaction bars. For fake names, set a
+domain, number or initial.
 
 **Composition:** Pair the headline with a large, readable capture of the real
 popup. Use `demo.test` as the custom domain and enable the number, last-initial,

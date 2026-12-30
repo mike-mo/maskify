@@ -79,7 +79,13 @@ with deployment enabled explicitly when needed.
 The [screenshot gallery](../screenshots/index.html) contains three 1280 x 800 PNGs
 in each of English and Spanish: the before/after result, masking coverage and
 format controls. Final images are tracked under `screenshots/en/` and
-`screenshots/es/`. The [creative brief](store-assets.md#screenshot-creative-brief)
+`screenshots/es/`. Raw pre-composition PNGs are also tracked in each locale's
+`raw/` directory: `before`, `after`, `summary`, `link`, `fields`, `popup`,
+`redactedPopup` and `redacted`. Retain these alongside the final images and
+editable sources on each refresh. The redaction captures document the alternate
+style even though the three store compositions illustrate the default.
+Raw captures are source material, not store upload or release screenshot assets.
+The [creative brief](store-assets.md#screenshot-creative-brief)
 explains the copy and compositions.
 
 After setup, run from the repository root:

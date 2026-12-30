@@ -159,7 +159,24 @@ async function captureSources(context, extensionId, lang, origin) {
   }), 'The live preview must fit on one line without changing the popup UI');
   await waitForAssets(controls);
   images.popup = await captureElement(controls, 'body');
+  await controls.locator('#maskingStyle').selectOption('redacted');
+  assert.equal(await controls.locator('#previewAddress').textContent(), '\u2588'.repeat(12));
+  images.redactedPopup = await captureElement(controls, 'body');
   await controls.close();
+
+  const redacted = await context.newPage();
+  await redacted.goto(`${origin}/demo/${lang}`);
+  await waitForAssets(redacted, true);
+  const redactedControls = await openPopup(context, extensionId, lang);
+  await redactedControls.locator('#maskingStyle').selectOption('redacted');
+  await redacted.bringToFront();
+  await redactedControls.locator('#sendmessageid').evaluate(button => button.click());
+  await redacted.waitForFunction(() => [...document.querySelectorAll('.directory-email')]
+    .every(node => node.textContent === '\u2588'.repeat(12)));
+  await redacted.waitForSelector('#maskify-toast', { state: 'detached' });
+  if (!redactedControls.isClosed()) await redactedControls.close();
+  images.redacted = await captureElement(redacted, '#directory');
+  await redacted.close();
   return images;
 }
 
@@ -201,7 +218,7 @@ async function withLocaleCapture(lang, origin, deviceScaleFactor, consume) {
 
 async function captureLocale(lang, origin) {
   return withLocaleCapture(lang, origin, 2, async (context, images) => {
-    const rendered = new Map();
+    const rendered = new Map(Object.entries(images).map(([name, buffer]) => [`raw/${name}.png`, buffer]));
     for (const [i, frame] of FRAMES.entries()) {
       const page = await context.newPage();
       await page.setViewportSize({ width: 1280, height: 800 });
@@ -248,11 +265,12 @@ async function run() {
     const destination = path.join(OUT, lang);
     fs.mkdirSync(destination, { recursive: true });
     for (const [name, buffer] of images) {
+      fs.mkdirSync(path.dirname(path.join(destination, name)), { recursive: true });
       fs.writeFileSync(path.join(destination, name), buffer);
       console.log(`  ${lang}/${name}`);
     }
   }
-  console.log(`Saved ${LANGS.length * FRAMES.length} images at 1280x800 to ${OUT}`);
+  console.log(`Saved ${LANGS.length * FRAMES.length} composed images at 1280x800 and their raw source captures to ${OUT}`);
 }
 
 if (require.main === module) {

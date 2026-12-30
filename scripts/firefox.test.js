@@ -131,5 +131,34 @@ for (const locale of ['en', 'es']) {
     ), 15_000, 'Repeated shortcut activation must preserve already-masked addresses');
     assert.equal(await driver.findElement(By.id('address')).getText(), masked);
     assert.equal(await driver.getTitle(), `Contact ${masked}`);
+    await driver.switchTo().newWindow('tab');
+    await driver.get(popupUrl);
+    await driver.wait(async () => (await driver.findElement(By.id('previewAddress')).getText()).includes('@'), 15_000);
+    await driver.executeScript(`
+      const style = document.getElementById("maskingStyle");
+      style.value = "redacted";
+      style.dispatchEvent(new Event("change"));
+    `);
+    const bar = '\u2588'.repeat(12);
+    assert.equal(await driver.findElement(By.id('previewAddress')).getText(), bar);
+    assert.equal(await driver.findElement(By.id('domainInput')).isEnabled(), false);
+    assert.equal(await driver.findElement(By.id('styleRedacted')).getText(), messages.styleRedacted.message);
+    await driver.executeScript(`
+      return browser.tabs.query({}).then(tabs => {
+        const target = tabs.find(tab => tab.url === arguments[0]);
+        if (!target) throw new Error("The masking target tab was not found");
+        return browser.tabs.update(target.id, {active: true});
+      }).then(() => document.getElementById("sendmessageid").click());
+    `, `${server.origin}/`);
+    await driver.switchTo().window(target);
+    // Reload restores originals; the command must use the style just saved by the popup.
+    await driver.get(server.origin);
+    await shortcut();
+    await driver.wait(async () => (await driver.findElement(By.id('address')).getText()) === bar,
+      15_000, 'Firefox shortcut did not use the saved redaction style');
+    assert.equal(await driver.getTitle(), `Contact ${bar}`);
+    assert.equal(await driver.findElement(By.id('link')).getDomAttribute('href'), `mailto:${bar}`);
+    assert.equal(await driver.findElement(By.id('email')).getAttribute('value'), bar);
+    assert.equal(await driver.findElement(By.id('notes')).getAttribute('value'), bar);
   });
 }
