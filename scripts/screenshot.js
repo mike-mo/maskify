@@ -160,7 +160,7 @@ async function captureSources(context, extensionId, lang, origin) {
   await waitForAssets(controls);
   images.popup = await captureElement(controls, 'body');
   await controls.locator('#maskingStyle').selectOption('redacted');
-  assert.equal(await controls.locator('#previewAddress').textContent(), '\u2588'.repeat(12));
+  assert.equal(await controls.locator('#previewAddress').textContent(), '########');
   images.redactedPopup = await captureElement(controls, 'body');
   await controls.close();
 
@@ -172,7 +172,7 @@ async function captureSources(context, extensionId, lang, origin) {
   await redacted.bringToFront();
   await redactedControls.locator('#sendmessageid').evaluate(button => button.click());
   await redacted.waitForFunction(() => [...document.querySelectorAll('.directory-email')]
-    .every(node => node.textContent === '\u2588'.repeat(12)));
+    .every(node => node.textContent === '########'));
   await redacted.waitForSelector('#maskify-toast', { state: 'detached' });
   if (!redactedControls.isClosed()) await redactedControls.close();
   images.redacted = await captureElement(redacted, '#directory');

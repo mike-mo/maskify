@@ -25,7 +25,7 @@
     },
     "controls": {
       "headline": ["Choose the", "replacement format."],
-      "description": "Choose fake names or redaction bars. For fake names, set a domain, number or initial.",
+      "description": "Choose fake names or pixel mosaics. For fake names, set a domain, number or initial.",
       "marker": "Mark replacements with ***.",
       "caption": "The preview updates as you change the settings.",
       "domain": "demo.test",
@@ -77,7 +77,7 @@
     },
     "controls": {
       "headline": ["Elige el formato", "de los reemplazos."],
-      "description": "Elige nombres ficticios o barras de censura. Con nombres, ajusta el dominio, el número o la inicial.",
+      "description": "Elige nombres ficticios o mosaicos de censura. Con nombres, ajusta el dominio, el número o la inicial.",
       "marker": "Marca las direcciones sustituidas con ***.",
       "caption": "La vista previa cambia con tus ajustes.",
       "domain": "demo.test",

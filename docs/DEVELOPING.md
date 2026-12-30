@@ -23,10 +23,21 @@ an underscore and random initial, and the `***` marker. It uses your chosen
 domain or the `example.com` default.
 
 The saved `maskingStyle` defaults to `fakeNames`. With `redacted`, each original
-address becomes 12 U+2588 full-block characters in every supported location.
-Text inherits its existing color without inserting styled elements. Fixed
-length avoids revealing email length, but does not guarantee unchanged layout.
+address becomes the ASCII placeholder `########`. Rich HTML text uses an inline
+`maskify-redaction` element with an independent fixed 128 x 24 CSS mosaic;
+plain fields, editable content, foreign namespaces, link destinations and titles
+use hashes only. The shared `data/redaction.js` helper also renders the popup
+preview. Tiles contain no original email, data attributes or accessible labels.
+Selection naturally returns hashes without intercepting clipboard events.
+Inline important styles isolate normal host rules; forced-colors mode uses
+visible placeholder text. Deliberately hostile page CSS can still interfere.
+Fixed size avoids revealing email length, but can change layout.
 Fake-name options stay saved and are disabled in the popup for this style.
+
+Only matched text nodes are replaced; existing parent elements and their event
+handlers survive. Generated elements are tracked in a WeakSet and excluded
+from later actions. Scripts, styles, templates, noscript and the extension toast
+are excluded from text processing. This does not add dynamic or iframe masking.
 
 In Fake Names mode, each format pool is sampled without replacement. Exhausting the preferred pool
 adds an initial, then a number if not already enabled; enabled options are never

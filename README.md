@@ -58,7 +58,7 @@ Open a web page, click the Maskify icon in the toolbar, then click **Mask Emails
 
 The popup has a few options for controlling how replacements look:
 
-- **Masking style**: use **Fake Names** (default), or **Redacted** for a fixed bar of 12 block characters that inherits the surrounding text color and does not reveal the original email length
+- **Masking style**: use **Fake Names** (default), or **Redacted** for a fixed-size synthetic pixel mosaic that does not reveal the original email length or character shapes
 - **Domain**: choose a domain for the addresses, or leave it blank to use `example.com`
 - **Add number**: appends a random number to the name (e.g. `alice7`)
 - **Add random initial**: appends an underscore and a random letter (e.g. `alice_r`)
@@ -69,7 +69,13 @@ The preview shows the address format as you change the options. Clicking **Mask 
 Redacted mode ignores the domain, number, initial and `***` options without
 discarding their saved values. The shortcut uses the saved style too. Both
 styles cover the same page locations and count different original addresses.
-Redaction bars are not valid email addresses, so review form values and email
+Mosaics contain only `########`, which you can select and copy as ASCII text.
+Inputs, textareas, tab titles, link destinations, editable text and other
+markup that cannot safely host tiles use plain `########` instead. High-contrast
+mode also displays the placeholder text. The pattern is decorative, not real
+pixelation of an email. No original email is stored in the tile.
+The fixed 128 x 24 pixel tile may change the page layout.
+Redaction placeholders are not valid email addresses, so review form values and email
 links before using them. Reload the page to restore original content or change
 the style of content that is already masked.
 

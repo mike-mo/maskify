@@ -74,6 +74,7 @@ function allocationFixture(names, random = 0) {
     },
   });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'data', 'domain-utils.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'data', 'redaction.js'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'content-scripts', 'content.js'), 'utf8'), context);
   return {
     nodes,
@@ -341,8 +342,8 @@ for (const locale of ['en', 'es']) {
       assert.match(await popup.locator('#previewAddress').textContent(), /^[a-z]+_r@demo\.test$/);
     });
 
-    await t.test('redacts every supported location with fixed-length inherited-color bars', async subtest => {
-      const bar = '\u2588'.repeat(12);
+    await t.test('redacts rich text with synthetic mosaics and uses ASCII in plain contexts', async subtest => {
+      const bar = '########';
       const other = 'longer.address@another.example';
       const page = await fixture(subtest, `${ADDRESS} / ${other}`, `
         <p id="address" style="color: rgb(120, 30, 60)">${ADDRESS} / ${other}</p>
@@ -356,15 +357,44 @@ for (const locale of ['en', 'es']) {
       });
       assert.equal(await page.title(), `${bar} / ${bar}`);
       assert.equal(await page.locator('#address').textContent(), `${bar} / ${bar}`);
-      assert.equal(await page.locator('#address > *').count(), 0);
+      assert.equal(await page.locator('#address > maskify-redaction').count(), 2);
+      assert((await page.locator('#address').ariaSnapshot()).includes(bar));
       assert.equal(await page.locator('#address').evaluate(node => getComputedStyle(node).color), 'rgb(120, 30, 60)');
       assert.equal(await page.locator('#link').textContent(), bar);
       assert.equal(await page.locator('#link').getAttribute('href'), `mailto:${bar}`);
       assert.equal(await page.locator('#email').inputValue(), bar);
+      assert.equal(await page.locator('#email').getAttribute('value'), bar);
       assert.equal(await page.locator('#email').getAttribute('placeholder'), bar);
       assert.equal(await page.locator('#notes').inputValue(), `Contact ${bar}.`);
       assert.equal(await page.locator('#notes').getAttribute('placeholder'), bar);
       assert(message.includes(messages.toastPlural.message.replace('$1', '2')));
+      const mosaics = await page.locator('maskify-redaction').evaluateAll(nodes => nodes.map(node => ({
+        text: node.textContent,
+        width: node.getBoundingClientRect().width,
+        height: node.getBoundingClientRect().height,
+        background: getComputedStyle(node).backgroundImage,
+        attributes: [...node.attributes].map(attribute => attribute.name),
+        selected: (() => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const selection = getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          const result = selection.toString();
+          selection.removeAllRanges();
+          return result;
+        })(),
+      })));
+      assert.equal(mosaics.length, 3);
+      for (const mosaic of mosaics) {
+        assert.equal(mosaic.text, bar);
+        assert.equal(mosaic.selected, bar);
+        assert.equal(mosaic.width, 128);
+        assert.equal(mosaic.height, 24);
+        assert.equal(mosaic.background, mosaics[0].background);
+        assert.deepEqual(mosaic.attributes, ['style']);
+      }
+      assert.equal(await page.locator('body').evaluate(node => node.innerHTML.includes('carla@') || node.innerHTML.includes('longer.address@')), false);
       const saved = await worker.evaluate(() => chrome.storage.sync.get(null));
       assert.equal(saved.maskingStyle, 'redacted');
       assert.equal(saved.domain, 'demo.test');
@@ -374,6 +404,7 @@ for (const locale of ['en', 'es']) {
       await popup.goto(`chrome-extension://${extensionId}/popup/popup.html`);
       await popup.waitForFunction(() => document.querySelector('#maskingStyle').value === 'redacted');
       assert.equal(await popup.locator('#previewAddress').textContent(), bar);
+      assert.equal(await popup.locator('#previewAddress maskify-redaction').count(), 1);
       assert.equal(await popup.locator('#styleRedacted').textContent(), messages.styleRedacted.message);
       for (const id of ['domainInput', 'addNumber', 'addLastInitial', 'showAsterisk']) {
         assert(await popup.locator(`#${id}`).isDisabled());
@@ -384,7 +415,54 @@ for (const locale of ['en', 'es']) {
       await popup.close();
       const repeated = await mask(page, { maskingStyle: 'redacted' });
       assert.equal(await page.title(), `${bar} / ${bar}`);
+      assert.equal(await page.locator('maskify-redaction').count(), 3);
       assert(repeated.includes(messages.toastNoEmails.message));
+    });
+
+    await t.test('preserves parent handlers and avoids executable content, editable markup and foreign namespaces', async subtest => {
+      const page = await fixture(subtest, 'Masking safety', `
+        <style id="host-style">span, maskify-redaction { display: none !important; color: red !important; width: 0 !important; } /* code@team.example */</style>
+        <script id="code" type="application/json">{"email":"script@team.example"}</script>
+        <p id="mixed">Start <strong id="nested">${ADDRESS}</strong> and second@team.example. End</p>
+        <a id="link" href="mailto:${ADDRESS}">${ADDRESS}</a>
+        <div id="editable" contenteditable="true">${ADDRESS}</div>
+        <select><option id="option">${ADDRESS}</option></select>
+        <svg><text id="svg">${ADDRESS}</text></svg>
+      `);
+      await page.evaluate(() => {
+        window.clicks = 0;
+        document.getElementById('link').addEventListener('click', event => {
+          event.preventDefault();
+          window.clicks++;
+        });
+        window.originalNested = document.getElementById('nested');
+      });
+      await mask(page, { maskingStyle: 'redacted' });
+      assert.equal(await page.locator('#mixed').textContent(), 'Start ######## and ########. End');
+      assert(await page.evaluate(() => window.originalNested === document.getElementById('nested')));
+      await page.locator('#link').click();
+      assert.equal(await page.evaluate(() => window.clicks), 1);
+      assert.equal(await page.locator('#code').textContent(), '{"email":"script@team.example"}');
+      assert((await page.locator('#host-style').textContent()).includes('code@team.example'));
+      for (const id of ['editable', 'option', 'svg']) {
+        assert.equal(await page.locator(`#${id}`).textContent(), '########');
+        assert.equal(await page.locator(`#${id} maskify-redaction`).count(), 0);
+      }
+      const tile = page.locator('#nested maskify-redaction');
+      assert.equal(await tile.evaluate(node => getComputedStyle(node).display), 'inline-block');
+      assert.equal(await tile.evaluate(node => getComputedStyle(node).color), 'rgba(0, 0, 0, 0)');
+      assert.equal((await tile.boundingBox()).width, 128);
+      await page.emulateMedia({ forcedColors: 'active' });
+      await page.evaluate(() => {
+        const p = document.createElement('p');
+        p.id = 'forced';
+        p.textContent = 'new@team.example';
+        document.body.append(p);
+      });
+      await mask(page, { maskingStyle: 'redacted' });
+      assert.equal(await page.locator('#forced').textContent(), '########');
+      assert.equal(await page.locator('#forced maskify-redaction').evaluate(node => getComputedStyle(node).backgroundImage), 'none');
+      assert.notEqual(await page.locator('#forced maskify-redaction').evaluate(node => getComputedStyle(node).color), 'rgba(0, 0, 0, 0)');
     });
 
     await t.test('does not rewrite non-email, empty, or missing titles', async subtest => {

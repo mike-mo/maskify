@@ -139,7 +139,7 @@ for (const locale of ['en', 'es']) {
       style.value = "redacted";
       style.dispatchEvent(new Event("change"));
     `);
-    const bar = '\u2588'.repeat(12);
+    const bar = '########';
     assert.equal(await driver.findElement(By.id('previewAddress')).getText(), bar);
     assert.equal(await driver.findElement(By.id('domainInput')).isEnabled(), false);
     assert.equal(await driver.findElement(By.id('styleRedacted')).getText(), messages.styleRedacted.message);
@@ -157,6 +157,18 @@ for (const locale of ['en', 'es']) {
     await driver.wait(async () => (await driver.findElement(By.id('address')).getText()) === bar,
       15_000, 'Firefox shortcut did not use the saved redaction style');
     assert.equal(await driver.getTitle(), `Contact ${bar}`);
+    assert.equal(await driver.executeScript(`
+      const tile = document.querySelector("#address maskify-redaction");
+      if (!tile) return null;
+      const range = document.createRange();
+      range.selectNodeContents(tile);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return selection.toString();
+    `), bar);
+    assert.equal(await driver.executeScript(
+      'return document.querySelector("#address maskify-redaction").getBoundingClientRect().width;'), 128);
     assert.equal(await driver.findElement(By.id('link')).getDomAttribute('href'), `mailto:${bar}`);
     assert.equal(await driver.findElement(By.id('email')).getAttribute('value'), bar);
     assert.equal(await driver.findElement(By.id('notes')).getAttribute('value'), bar);

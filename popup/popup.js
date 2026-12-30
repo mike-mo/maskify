@@ -28,7 +28,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const invalid = !redacted && !!raw && !isValidDomain(raw);
     domainInput.classList.toggle('invalid', invalid);
     if (redacted) {
-      previewAddress.textContent = '\u2588'.repeat(12);
+      previewAddress.replaceChildren(MASKIFY_REDACTION.create());
       return;
     }
     const domain = raw && !invalid ? raw.toLowerCase() : 'example.com';

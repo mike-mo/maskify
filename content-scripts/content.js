@@ -41,7 +41,7 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
   function getFakeEmail(baseEmail) {
     if (fakeEmails.has(baseEmail)) return fakeEmails.get(baseEmail);
     if (request.maskingStyle === 'redacted') {
-      const emitted = '\u2588'.repeat(12);
+      const emitted = MASKIFY_REDACTION.text;
       fakeEmails.set(baseEmail, emitted);
       return emitted;
     }
@@ -92,6 +92,8 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
     const textNodes = [];
     let node;
     while ((node = walker.nextNode())) {
+      if (node.parentElement?.closest('script, style, noscript, template, #maskify-toast') ||
+          MASKIFY_REDACTION.contains(node)) continue;
       textNodes.push(node);
     }
 
@@ -109,7 +111,30 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
     });
     collect(document.title);
 
-    textNodes.forEach(node => { node.nodeValue = replace(node.nodeValue); });
+    textNodes.forEach(node => {
+      const parent = node.parentElement;
+      const richText = request.maskingStyle === 'redacted' && parent &&
+        parent.namespaceURI === 'http://www.w3.org/1999/xhtml' &&
+        !parent.closest('textarea, input, select, option') && !parent.isContentEditable;
+      if (!richText) {
+        node.nodeValue = replace(node.nodeValue);
+        return;
+      }
+      const source = node.nodeValue;
+      const fragment = document.createDocumentFragment();
+      let offset = 0;
+      for (const match of source.matchAll(EMAIL_RE)) {
+        if (replacements.has(match[0])) continue;
+        fragment.append(document.createTextNode(source.slice(offset, match.index)));
+        getFakeEmail(match[0]);
+        fragment.append(MASKIFY_REDACTION.create());
+        offset = match.index + match[0].length;
+      }
+      if (offset > 0) {
+        fragment.append(document.createTextNode(source.slice(offset)));
+        node.replaceWith(fragment);
+      }
+    });
     anchors.forEach(a => {
       const href = a.getAttribute('href');
       if (href) a.setAttribute('href', replace(href));
@@ -118,6 +143,9 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
     fields.forEach(field => {
       if (field.value) field.value = replace(field.value);
       if (field.placeholder) field.placeholder = replace(field.placeholder);
+      if (request.maskingStyle === 'redacted' && field.defaultValue) {
+        field.defaultValue = replace(field.defaultValue);
+      }
     });
 
     const title = document.title;
