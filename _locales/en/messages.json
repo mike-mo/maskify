@@ -2,7 +2,7 @@
   "appName":              { "message": "Maskify" },
   "appDescription":       { "message": "Replace email addresses on the current page with made-up ones before sharing or recording your screen." },
   "popupTitle":           { "message": "Maskify" },
-  "popupDescription":     { "message": "Replace email addresses on this page with made-up ones." },
+  "popupDescription":     { "message": "Mask email addresses on this page." },
   "labelDomain":          { "message": "Domain" },
   "labelMaskingStyle":    { "message": "Masking style" },
   "styleFakeNames":       { "message": "Fake Names" },

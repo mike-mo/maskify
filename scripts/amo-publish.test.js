@@ -41,6 +41,15 @@ function fixture(t, version = '1.3.0') {
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.copyFileSync(path.join(ROOT, ...file.split('/')), destination);
   }
+  // Model acknowledged uploads only inside the fake API fixture, never in the live receipt mapping.
+  editListing(root, listing => {
+    for (const item of listing.screenshots) {
+      if (item.id !== null) {
+        item.uploaded_sha256 = createHash('sha256')
+          .update(fs.readFileSync(path.join(root, ...item.file.split('/')))).digest('hex');
+      }
+    }
+  });
   if (version !== '1.3.0') {
     const file = path.join(root, 'manifest.json');
     const manifest = JSON.parse(fs.readFileSync(file));
@@ -157,8 +166,8 @@ function apiFixture(plan, { version = '1.3.0', status = 'public', existingSource
   };
 }
 
-test('offline plan uses canonical bilingual copy, policy, license, ordered media and exact initial notes', () => {
-  const { plan, files } = createPlan(ROOT, COMMIT, '1.3.0');
+test('offline plan uses canonical bilingual copy, policy, license, ordered media and exact initial notes', t => {
+  const { plan, files } = createPlan(fixture(t), COMMIT, '1.3.0');
   assert.deepEqual(plan.addon, ADDON);
   assert.equal(plan.channel, 'listed');
   assert.deepEqual(plan.version_payload.compatibility, { firefox: { min: '140.0', max: '*' } });
@@ -187,17 +196,18 @@ test('offline plan uses canonical bilingual copy, policy, license, ordered media
 });
 
 test('plans, package hashes and sources are deterministic; tampering and extra files fail closed', t => {
+  const root = fixture(t);
   const output = temp(t);
-  writePlan(ROOT, output, COMMIT, '1.3.0');
-  assert(verifyPlan(ROOT, output, COMMIT, '1.3.0'));
-  assert.throws(() => writePlan(ROOT, output, COMMIT, '1.3.0'), /output must be empty/);
-  assert.throws(() => verifyPlan(ROOT, output, 'b'.repeat(40), '1.3.0'), /immutable source/);
+  writePlan(root, output, COMMIT, '1.3.0');
+  assert(verifyPlan(root, output, COMMIT, '1.3.0'));
+  assert.throws(() => writePlan(root, output, COMMIT, '1.3.0'), /output must be empty/);
+  assert.throws(() => verifyPlan(root, output, 'b'.repeat(40), '1.3.0'), /immutable source/);
   const extra = path.join(output, 'unreviewed.json');
   fs.writeFileSync(extra, '{}');
-  assert.throws(() => verifyPlan(ROOT, output, COMMIT, '1.3.0'), /Unexpected or missing/);
+  assert.throws(() => verifyPlan(root, output, COMMIT, '1.3.0'), /Unexpected or missing/);
   fs.unlinkSync(extra);
   fs.appendFileSync(path.join(output, 'maskify-firefox-source.zip'), 'tampered');
-  assert.throws(() => verifyPlan(ROOT, output, COMMIT, '1.3.0'), /reviewed artifact differs/);
+  assert.throws(() => verifyPlan(root, output, COMMIT, '1.3.0'), /reviewed artifact differs/);
 });
 
 test('source mismatch cannot be hidden behind a valid ZIP or plan', () => {
@@ -209,15 +219,16 @@ test('source mismatch cannot be hidden behind a valid ZIP or plan', () => {
 });
 
 test('planning refuses CI artifacts from another commit or with mismatched source packages', t => {
-  const { plan, files } = createPlan(ROOT, COMMIT, '1.3.0');
+  const root = fixture(t);
+  const { plan, files } = createPlan(root, COMMIT, '1.3.0');
   const verified = temp(t);
   for (const [file, bytes] of files) fs.writeFileSync(path.join(verified, file), bytes);
   const provenance = path.join(verified, 'release-provenance.json');
   fs.writeFileSync(provenance, JSON.stringify({ commit: 'b'.repeat(40), version: plan.version }));
-  assert.throws(() => writePlan(ROOT, temp(t), COMMIT, '1.3.0', verified), /CI artifact commit differs/);
+  assert.throws(() => writePlan(root, temp(t), COMMIT, '1.3.0', verified), /CI artifact commit differs/);
   fs.writeFileSync(provenance, JSON.stringify({ commit: COMMIT, version: plan.version }));
   fs.appendFileSync(path.join(verified, 'maskify-firefox-source.zip'), 'tampered');
-  assert.throws(() => writePlan(ROOT, temp(t), COMMIT, '1.3.0', verified), /differs from CI-tested package/);
+  assert.throws(() => writePlan(root, temp(t), COMMIT, '1.3.0', verified), /differs from CI-tested package/);
 });
 
 test('new versions require their own notes and exact manifest version', t => {
@@ -237,6 +248,12 @@ test('unsupported fields, missing translations and changed existing images canno
   editListing(root, listing => { listing.locales['es-ES'] = 'es'; });
   fs.appendFileSync(path.join(root, 'store-artwork', 'firefox-01-result.png'), 'changed');
   assert.throws(() => createPlan(root, COMMIT, '1.3.0'), /approved artwork bytes differ/);
+});
+
+test('reviewed artwork cannot overwrite an immutable uploaded preview identity', t => {
+  const root = fixture(t);
+  editListing(root, listing => { listing.screenshots[0].uploaded_sha256 = '0'.repeat(64); });
+  assert.throws(() => createPlan(root, COMMIT, '1.3.0'), /AMO cannot replace an existing preview image/);
 });
 
 test('JWT is short-lived, signed with HS256, unique per request and never sent outside AMO', async () => {
@@ -279,8 +296,8 @@ test('transport errors fail explicitly without retries or leaking API secrets', 
   assert.equal(calls, 1);
 });
 
-test('auth check uses only GET and returns no privileged response fields', async () => {
-  const { plan } = createPlan(ROOT, COMMIT, '1.3.0');
+test('auth check uses only GET and returns no privileged response fields', async t => {
+  const { plan } = createPlan(fixture(t), COMMIT, '1.3.0');
   const api = apiFixture(plan);
   assert.deepEqual(await authCheck(plan, api.request), {
     authenticated_source_read: true, addon_id: ADDON.id, slug: ADDON.slug,
@@ -294,8 +311,8 @@ test('auth check uses only GET and returns no privileged response fields', async
   assert.equal(api.receipts.length, 0);
 });
 
-test('auth check rejects wrong identity and missing authenticated source access', async () => {
-  const { plan } = createPlan(ROOT, COMMIT, '1.3.0');
+test('auth check rejects wrong identity and missing authenticated source access', async t => {
+  const { plan } = createPlan(fixture(t), COMMIT, '1.3.0');
   for (const change of [
     api => { api.addon.guid = 'wrong'; },
     api => { api.versions[0].file.id = 1; },
@@ -358,8 +375,8 @@ test('image preflight validates immutable IDs, URLs and downloaded image bytes w
   assert.equal(calls, 1);
 });
 
-test('sync modifies bilingual metadata and existing captions, not package bytes or sources', async () => {
-  const bundle = createPlan(ROOT, COMMIT, '1.3.0');
+test('sync modifies bilingual metadata and existing captions, not package bytes or sources', async t => {
+  const bundle = createPlan(fixture(t), COMMIT, '1.3.0');
   const api = apiFixture(bundle.plan, { status: 'unreviewed' });
   api.setPackages(bundle.files);
   await applyPlan(bundle, 'sync', `maskify:sync:1.3.0:${COMMIT}`, api.request, api);
@@ -371,8 +388,8 @@ test('sync modifies bilingual metadata and existing captions, not package bytes 
   assert.deepEqual(api.versions[0].compatibility, { firefox: { min: '140.0', max: '*' } });
 });
 
-test('readback rejects changed Firefox minimum, maximum or platform instead of reporting success', async () => {
-  const bundle = createPlan(ROOT, COMMIT, '1.3.0');
+test('readback rejects changed Firefox minimum, maximum or platform instead of reporting success', async t => {
+  const bundle = createPlan(fixture(t), COMMIT, '1.3.0');
   for (const compatibility of [
     { firefox: { min: '109.0', max: '*' } },
     { firefox: { min: '140.0', max: '150.0' } },
@@ -392,8 +409,8 @@ test('readback rejects changed Firefox minimum, maximum or platform instead of r
   }
 });
 
-test('all duplicate, identity, media drift, and missing-source failures happen before mutations', async () => {
-  const bundle = createPlan(ROOT, COMMIT, '1.3.0');
+test('all duplicate, identity, media drift, and missing-source failures happen before mutations', async t => {
+  const bundle = createPlan(fixture(t), COMMIT, '1.3.0');
   const scenarios = [
     { mode: 'publish', alter: () => {}, error: /already exists/ },
     { mode: 'sync', alter: api => { api.addon.guid = '@another-addon'; }, error: /identity differs/ },

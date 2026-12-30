@@ -24,11 +24,13 @@ function fixture(t, files) {
 
 test('release assets contain only the three finished frames per locale', t => {
   const root = fixture(t, [...COMPOSED.map(frame => frame.file), 'popup.png', 'unrelated.png']);
+  fs.mkdirSync(path.join(root, 'screenshots', 'en', 'raw'));
+  fs.writeFileSync(path.join(root, 'screenshots', 'en', 'raw', 'before.png'), 'source only');
   const assets = selectAssets(root);
   assert.equal(assets.generation, 'composed');
   assert.equal(assets.files.length, 6);
   assert.deepEqual(assets.english.map(asset => asset.asset), ['en-01-result.png', 'en-02-coverage.png', 'en-03-controls.png']);
-  assert(!assets.files.some(file => file.endsWith('popup.png') || file.endsWith('unrelated.png')));
+  assert(!assets.files.some(file => file.endsWith('popup.png') || file.endsWith('unrelated.png') || file.includes('/raw/')));
 });
 
 test('older releases retain their popup and test-page assets', t => {

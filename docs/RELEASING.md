@@ -119,6 +119,34 @@ listing pack, not an extension. No Chrome store upload is automated.
 
 ## Prepare a version
 
+### Integrated changes awaiting the next release
+
+The distinct-address allocator, saved Fake Names/Redacted style, and refreshed
+English/Spanish screenshots are prepared together. Raw pre-composition PNGs
+are retained under each locale's `screenshots/LOCALE/raw/` directory, including
+the alternate redaction views. They are source material, not listing uploads.
+
+Local packages built before version selection retain the current manifest
+version and are development artifacts only. Do not upload them as a new release
+or reuse the existing version's tag. The release owner still needs to choose a
+new version and its version-specific notes before the steps below.
+
+The refreshed Firefox gallery does not match the immutable uploaded preview
+hashes in `amo/listing.json`. Those live IDs and receipt hashes are deliberately
+unchanged. AMO planning must remain blocked until an authorized gallery
+replacement is reconciled using the media procedure below. Passing tests use
+isolated simulated upload mappings; they do not prove that the real listing
+was updated. Do not copy fixture hashes into the live mapping.
+
+Edge screenshot upload is also unverified. The read-only check on 2026-12-29
+found no runs of the Edge publisher workflow, and the public listing could not
+be inspected sufficiently to verify its gallery. That does not rule out manual
+uploads. An owner must verify both locale galleries in Partner Center before
+closing the store-distribution part of #17. No store upload, submission or
+publication is part of this preparation.
+
+### Version selection and release checks
+
 1. Start from the approved commit. Change only `manifest.json`'s `version`.
 2. Run `npm --prefix scripts run stores` and `npm --prefix scripts run stores:check`.
    A version-only change reuses the approved PNGs and copy, while generated

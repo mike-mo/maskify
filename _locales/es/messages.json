@@ -2,7 +2,7 @@
   "appName":              { "message": "Maskify" },
   "appDescription":       { "message": "Sustituye las direcciones de correo de la página por otras inventadas antes de compartir o grabar la pantalla." },
   "popupTitle":           { "message": "Maskify" },
-  "popupDescription":     { "message": "Sustituye las direcciones de correo de esta página por otras inventadas." },
+  "popupDescription":     { "message": "Enmascara las direcciones de correo de esta página." },
   "labelDomain":          { "message": "Dominio" },
   "labelMaskingStyle":    { "message": "Estilo de enmascarado" },
   "styleFakeNames":       { "message": "Nombres ficticios" },
