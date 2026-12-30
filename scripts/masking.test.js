@@ -372,6 +372,7 @@ for (const locale of ['en', 'es']) {
         text: node.textContent,
         width: node.getBoundingClientRect().width,
         height: node.getBoundingClientRect().height,
+        hostColor: getComputedStyle(node.parentElement).color,
         background: getComputedStyle(node).backgroundImage,
         attributes: [...node.attributes].map(attribute => attribute.name),
         selected: (() => {
@@ -389,9 +390,9 @@ for (const locale of ['en', 'es']) {
       for (const mosaic of mosaics) {
         assert.equal(mosaic.text, bar);
         assert.equal(mosaic.selected, bar);
-        assert.equal(mosaic.width, 128);
-        assert.equal(mosaic.height, 28);
-        assert.equal(mosaic.background.match(/linear-gradient/g).length, 7);
+        assert(mosaic.width > 0 && mosaic.width % 4 === 0);
+        assert(mosaic.height > 0 && mosaic.height % 4 === 0);
+        assert.equal(mosaic.background.match(/linear-gradient/g).length, mosaic.height / 4);
         assert.deepEqual(mosaic.attributes, ['style']);
       }
       assert.equal(new Set(mosaics.map(mosaic => mosaic.background)).size, mosaics.length);
@@ -407,32 +408,38 @@ for (const locale of ['en', 'es']) {
           canvas.height = image.height;
           const context = canvas.getContext('2d');
           context.drawImage(image, 0, 0);
-          const pixels = context.getImageData(0, 0, 128, 28).data;
+          const pixels = context.getImageData(0, 0, image.width, image.height).data;
           const cells = [];
-          for (let y = 0; y < 28; y++) {
-            for (let x = 0; x < 128; x++) {
-              const offset = (y * 128 + x) * 4;
-              if (pixels[offset] !== pixels[offset + 1] || pixels[offset] !== pixels[offset + 2] ||
-                  pixels[offset + 3] !== 255) throw new Error('Pattern must be opaque grayscale');
+          for (let y = 0; y < image.height; y++) {
+            for (let x = 0; x < image.width; x++) {
+              const offset = (y * image.width + x) * 4;
+              if (pixels[offset + 3] !== 255) throw new Error('Screenshot must have an opaque page background');
               if (x % 4 === 2 && y % 4 === 2) {
-                const interior = ((y - 1) * 128 + x - 1) * 4;
-                if (Math.abs(pixels[offset] - pixels[interior]) > 1) throw new Error('Pixels must form flat 4px tiles');
-                cells.push(pixels[offset]);
+                const interior = ((y - 1) * image.width + x - 1) * 4;
+                for (let channel = 0; channel < 3; channel++) {
+                  if (Math.abs(pixels[offset + channel] - pixels[interior + channel]) > 1) {
+                    throw new Error('Pixels must form flat 4px tiles');
+                  }
+                }
+                cells.push([...pixels.slice(offset, offset + 3)]);
               }
             }
           }
-          return cells;
+          return { cells, columns: Math.ceil((image.width - 2) / 4) };
         }, png.toString('base64')));
       }
-      for (const cells of patterns) {
-        assert(cells.every(shade => [255, 200, 144, 89, 34].some(level => Math.abs(shade - level) <= 1)),
-          'Lettering uses quantized stroke opacity, allowing compositor rounding');
-        assert(cells.slice(0, 32).every(shade => shade === 255), 'Space above the glyphs must stay clear');
-        assert(cells.filter(shade => shade < 250).length > 20, 'The baseline must have visible strokes');
-        assert(cells.filter(shade => shade === 255).length > cells.length * 0.3, 'The background must stay sparse');
-        assert(Math.max(...cells) - Math.min(...cells) > 60, 'Lettering needs visible contrast');
+      for (const [index, { cells, columns }] of patterns.entries()) {
+        const color = mosaics[index].hostColor.match(/\d+/g).map(Number);
+        assert(cells.every(pixel => [0, 64 / 255, 128 / 255, 192 / 255, 1].some(alpha =>
+          pixel.every((channel, i) => Math.abs(channel - (255 * (1 - alpha) + color[i] * alpha)) <= 1))),
+        'Lettering uses the actual text color and quantized coverage, allowing compositor rounding');
+        const shades = cells.map(pixel => Math.min(...pixel));
+        assert(shades.slice(0, columns).every(shade => shade === 255), 'Space above the glyphs must stay clear');
+        assert(shades.filter(shade => shade < 250).length > 20, 'The baseline must have visible strokes');
+        assert(shades.filter(shade => shade === 255).length > shades.length * 0.3, 'The background must stay sparse');
+        assert(Math.max(...shades) - Math.min(...shades) > 60, 'Lettering needs visible contrast');
         for (const period of [1, 2, 4, 8, 16]) {
-          assert(cells.some((shade, index) => index % 32 >= period && shade !== cells[index - period]),
+          assert(shades.some((shade, index) => index % columns >= period && shade !== shades[index - period]),
             `Pattern must not repeat every ${period} columns`);
         }
       }
@@ -467,6 +474,110 @@ for (const locale of ['en', 'es']) {
       assert(repeated.includes(messages.toastNoEmails.message));
     });
 
+    await t.test('matches host fonts, exact colors and opacity with baseline-aligned transparent pixels', async subtest => {
+      const cases = [
+        { font: 'normal 400 10px Arial', color: [15, 100, 170, 0.55], background: [245, 230, 202], opacity: 1 },
+        { font: 'italic 700 24px Georgia', color: [180, 40, 60, 1], background: [255, 255, 255], opacity: 1 },
+        { font: "normal 400 14px 'Courier New'", color: [65, 205, 125, 1], background: [18, 26, 31], opacity: 1 },
+        { font: 'italic 900 48px Georgia', color: [60, 120, 16, 0.7], background: [230, 245, 220], opacity: 0.6 },
+      ];
+      const page = await fixture(subtest, 'Host styling', cases.map((item, index) => `
+        <div id="host-${index}" style="font:${item.font};color:rgba(${item.color.join(',')});background:rgb(${item.background.join(',')});opacity:${item.opacity};white-space:nowrap">
+          Aa <span class="short">a${index}@team.example</span><i class="baseline" style="display:inline-block;width:2px;height:1px;vertical-align:baseline;background:red"></i>
+          <div class="long">much.longer.address${index}@another.example</div>
+        </div>`).join(''));
+      await mask(page, { maskingStyle: 'redacted' });
+      const patterns = [];
+      const sizes = [];
+      for (const [index, item] of cases.entries()) {
+        const host = page.locator(`#host-${index}`);
+        const tile = host.locator('.short maskify-redaction');
+        const state = await host.evaluate(node => {
+          const short = node.querySelector('.short maskify-redaction');
+          const long = node.querySelector('.long maskify-redaction');
+          const style = getComputedStyle(short);
+          const parent = getComputedStyle(short.parentElement);
+          const box = short.getBoundingClientRect();
+          const other = long.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(short);
+          getSelection().removeAllRanges();
+          getSelection().addRange(range);
+          const selected = getSelection().toString();
+          getSelection().removeAllRanges();
+          return {
+            font: [style.fontFamily, style.fontSize, style.fontWeight, style.fontStyle],
+            parentFont: [parent.fontFamily, parent.fontSize, parent.fontWeight, parent.fontStyle],
+            width: box.width, height: box.height, otherWidth: other.width, otherHeight: other.height,
+            baseline: box.bottom + parseFloat(style.verticalAlign),
+            markerBaseline: node.querySelector('.baseline').getBoundingClientRect().bottom,
+            background: style.backgroundColor, pattern: style.backgroundImage, selected,
+          };
+        });
+        assert.deepEqual(state.font, state.parentFont);
+        assert.equal(state.background, 'rgba(0, 0, 0, 0)');
+        assert.equal(state.selected, '########');
+        assert.equal(state.width, state.otherWidth, 'Original lengths cannot affect dimensions');
+        assert.equal(state.height, state.otherHeight);
+        assert(Math.abs(state.baseline - state.markerBaseline) <= 1, 'Decoy baseline must match adjacent text');
+        assert(state.width % 4 === 0 && state.height % 4 === 0);
+        patterns.push(state.pattern);
+        sizes.push(state.height);
+        const png = await tile.screenshot({ scale: 'css' });
+        const rendered = await page.evaluate(async ({ base64, item }) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${base64}`;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const context = canvas.getContext('2d');
+          context.drawImage(image, 0, 0);
+          const pixels = context.getImageData(0, 0, image.width, image.height).data;
+          const background = item.background.map(channel => channel * item.opacity + 255 * (1 - item.opacity));
+          const cells = [];
+          for (let y = 2; y < image.height; y += 4) {
+            for (let x = 2; x < image.width; x += 4) {
+              const offset = (y * image.width + x) * 4;
+              cells.push([...pixels.slice(offset, offset + 3)]);
+            }
+          }
+          const clear = pixel => pixel.every((channel, i) => Math.abs(channel - background[i]) <= 2);
+          const valid = pixel => {
+            const channel = item.color.findIndex((value, i) =>
+              i < 3 && Math.abs(value - item.background[i]) > 50);
+            const coverage = (pixel[channel] - background[channel]) /
+              ((item.color[channel] - item.background[channel]) * item.color[3] * item.opacity);
+            // Composited opacity layers can resample cells at fractional layout coordinates.
+            const levels = item.opacity === 1 ? [0, 64 / 255, 128 / 255, 192 / 255, 1]
+              : [Math.max(0, Math.min(1, coverage))];
+            return levels.some(coverage =>
+              pixel.every((channel, i) => {
+                const alpha = item.color[3] * coverage;
+                const foreground = item.color[i] * alpha + item.background[i] * (1 - alpha);
+                return Math.abs(channel - (foreground * item.opacity + 255 * (1 - item.opacity))) <= 2;
+              }));
+          };
+          const columns = Math.ceil((image.width - 2) / 4);
+          return {
+            valid: cells.every(valid),
+            invalid: cells.filter(pixel => !valid(pixel)).slice(0, 4),
+            visible: cells.filter(pixel => !clear(pixel)).length,
+            clearEdges: cells.every((pixel, index) =>
+              index < columns || index >= cells.length - columns || index % columns === 0 ||
+              index % columns === columns - 1 ? clear(pixel) : true),
+          };
+        }, { base64: png.toString('base64'), item });
+        assert(rendered.valid, `Host ${index}: actual pixels must preserve exact color/alpha: ${JSON.stringify(rendered.invalid)}`);
+        assert(rendered.visible > 3, 'Small and large fonts must render visible synthetic strokes');
+        assert(rendered.clearEdges, `Host ${index}: padding must prevent clipping on every edge`);
+      }
+      assert(sizes[0] < sizes[1] && sizes[1] < sizes[3], 'Geometry must follow font size rather than a fixed tile');
+      await mask(page, { maskingStyle: 'redacted' });
+      assert.deepEqual(await page.locator('.short maskify-redaction').evaluateAll(nodes =>
+        nodes.map(node => getComputedStyle(node).backgroundImage)), patterns);
+    });
+
     await t.test('renders only fixed-length decoys and shows ASCII when canvas access is blocked', async subtest => {
       const page = await fixture(subtest, 'Decoy rendering', `<p>${ADDRESS}</p>`);
       const helper = fs.readFileSync(path.join(ROOT, 'data', 'redaction.js'), 'utf8');
@@ -479,7 +590,7 @@ for (const locale of ['en', 'es']) {
         const fallback = [];
         try {
           CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-            drawn.push(text);
+            drawn.push({ text, font: this.font });
             return originalDraw.call(this, text, ...args);
           };
           document.body.append(create(document.body));
@@ -502,10 +613,17 @@ for (const locale of ['en', 'es']) {
           CanvasRenderingContext2D.prototype.getImageData = originalRead;
           HTMLCanvasElement.prototype.getContext = originalContext;
         }
-        return { drawn, fallback };
+        const host = getComputedStyle(document.body);
+        return { drawn, fallback, font: `${host.fontStyle} ${host.fontWeight} ${host.fontSize} ${host.fontFamily}` };
       }, helper);
-      assert.equal(results.drawn.length, 1);
-      assert.match(results.drawn[0], /^[a-z2-9]{12}$/);
+      assert.equal(results.drawn.length, 2);
+      for (const draw of results.drawn) assert.match(draw.text, /^[a-z2-9]{12}$/);
+      const normalizedFont = await page.evaluate(font => {
+        const context = document.createElement('canvas').getContext('2d');
+        context.font = font;
+        return context.font;
+      }, results.font);
+      for (const draw of results.drawn) assert.equal(draw.font, normalizedFont);
       for (const fallback of results.fallback) {
         assert.equal(fallback.text, '########');
         assert.equal(fallback.background, 'none');
@@ -551,9 +669,9 @@ for (const locale of ['en', 'es']) {
       assert.equal(await tile.evaluate(node => getComputedStyle(node).display), 'inline-block');
       assert.equal(await tile.evaluate(node => getComputedStyle(node).color), 'rgba(0, 0, 0, 0)');
       assert.match(await tile.evaluate(node => getComputedStyle(node).backgroundImage), /^linear-gradient/);
-      assert((await page.locator('#dark maskify-redaction').evaluate(node => getComputedStyle(node).backgroundImage))
-        .includes('235, 235, 235'));
-      assert.equal((await tile.boundingBox()).width, 128);
+      assert.match(await page.locator('#dark maskify-redaction').evaluate(node =>
+        getComputedStyle(node).backgroundImage), /^linear-gradient/);
+      assert((await tile.boundingBox()).width > 0);
       await page.emulateMedia({ forcedColors: 'active' });
       await page.evaluate(() => {
         const p = document.createElement('p');

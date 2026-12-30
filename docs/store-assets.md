@@ -9,7 +9,7 @@ Maskify replaces email addresses on the current page with made-up ones for scree
 Open Maskify and click **Mask Emails**, or press **Alt+Shift+M**. It replaces addresses in page text, the current tab's title, email links, and form fields. Repeated addresses get the same replacement during that action.
 
 Features:
-- Choose **Fake Names** (default) or **Redacted**, fixed-size pixelated decoy lettering that copies as ASCII `########`. Each sample pixelates independently generated nonsense letters, never the original email or its length. Fields and tab titles use plain hashes. Fake-name formatting options stay saved when redaction is selected.
+- Choose **Fake Names** (default) or **Redacted**, pixelated decoy lettering that copies as ASCII `########`. Each sample pixelates independently generated nonsense letters, never the original email or its length. The lettering follows the surrounding font and text color on a transparent background. Fields and tab titles use plain hashes. Fake-name formatting options stay saved when redaction is selected.
 - 🌐 Choose a domain for the maskified addresses, or keep the `example.com` default.
 - ⚙️ Add a random number, a random initial, or the `***` marker. A preview shows the format as you change the options.
 - 💾 Click **Mask Emails** to apply your chosen format and save your preferences for next time.
@@ -27,7 +27,7 @@ Maskify cambia las direcciones de correo de la página por otras inventadas para
 Abre Maskify y pulsa **Enmascarar correos**, o usa **Alt+Shift+M**. Sustituye direcciones en el texto, el título de la pestaña actual, los enlaces de correo y los campos de formulario. La misma dirección recibe el mismo reemplazo durante esa acción.
 
 Funciones:
-- Elige **Nombres ficticios** (predeterminado) o **Censurado**, texto de señuelo pixelado de tamaño fijo que se copia como `########`. Cada muestra pixela letras aleatorias sin sentido, nunca el correo original ni su longitud. Los campos y el título de la pestaña usan estos caracteres sin decoración. Los ajustes de los nombres se conservan al elegir la censura.
+- Elige **Nombres ficticios** (predeterminado) o **Censurado**, texto de señuelo pixelado que se copia como `########`. Cada muestra pixela letras aleatorias sin sentido, nunca el correo original ni su longitud. Las letras siguen la fuente y el color del texto circundante sobre un fondo transparente. Los campos y el título de la pestaña usan estos caracteres sin decoración. Los ajustes de los nombres se conservan al elegir la censura.
 - 🌐 Elige un dominio para las direcciones sustituidas o conserva el predeterminado `example.com`.
 - ⚙️ Agrega un número aleatorio, una inicial aleatoria o el marcador `***`. La vista previa muestra el formato mientras cambias las opciones.
 - 💾 Pulsa **Enmascarar correos** para aplicar el formato elegido y guardar tus preferencias para la próxima vez.
@@ -55,7 +55,7 @@ How to test:
 4. Check page text, the tab title, email-link destinations, and form values or placeholders. Repeated occurrences of an address should receive the same replacement during that action.
 5. Activate masking again. Already-maskified addresses should stay unchanged. Newly added addresses can be masked in a later action; the mapping is not a persistent identity map across actions or page loads.
 6. Check **Alt+Shift+M**, which uses the same masking action with the saved preferences.
-7. Reload the page, choose **Redacted**, and click **Mask Emails**. Rich text gets fixed pixelated decoy lettering; selecting it gives ASCII `########`. Tab titles, link destinations, fields and editable text use plain hashes. Fake-name controls are disabled but retain their values. Reopen the popup and check the saved style, then reload the page and check the shortcut. Redaction placeholders are not valid email addresses.
+7. Reload the page, choose **Redacted**, and click **Mask Emails**. Rich text gets pixelated decoy lettering matching its surrounding font and text color; selecting it gives ASCII `########`. Its dimensions never depend on the original address. Tab titles, link destinations, fields and editable text use plain hashes. Fake-name controls are disabled but retain their values. Reopen the popup and check the saved style, then reload the page and check the shortcut. Redaction placeholders are not valid email addresses.
 
 Permissions:
 - `tabs`: the extension uses the Tabs API to identify the active tab and send it the masking command.
@@ -64,7 +64,7 @@ Permissions:
 Localization: The interface automatically uses English or Spanish based on the browser's language setting. No additional configuration is needed.
 
 Format options in the popup:
-- Masking style: **Fake Names** (default) or **Redacted** (independent fixed-size synthetic pixel tiles, with underlying ASCII hashes and plain-text fallbacks)
+- Masking style: **Fake Names** (default) or **Redacted** (independent synthetic pixel tiles matched to the surrounding font and text color, with underlying ASCII hashes and plain-text fallbacks)
 - Domain for the maskified addresses (defaults to `example.com`, reserved for documentation under RFC 2606)
 - Optional random number, random initial, and `***` marker
 - Preview of the format as options change

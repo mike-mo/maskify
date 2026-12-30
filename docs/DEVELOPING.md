@@ -24,16 +24,20 @@ domain or the `example.com` default.
 
 The saved `maskingStyle` defaults to `fakeNames`. With `redacted`, each original
 address becomes the ASCII placeholder `########`. Rich HTML text uses an inline
-`maskify-redaction` element with independent fixed 128 x 28 pixelated decoy lettering;
+`maskify-redaction` element with independent pixelated decoy lettering;
 plain fields, editable content, foreign namespaces, link destinations and titles
 use hashes only. The shared `data/redaction.js` helper also renders the popup
 preview. Tiles contain no original email, data attributes or accessible labels.
 Web Crypto generates exactly 12 nonsense characters without any address input.
-Ephemeral canvases render that decoy at a fixed font/baseline, downsample it to
-32 x 7 cells and quantize stroke opacity with the approved variant C contrast.
-Seven hard-stop CSS rows upscale those cells without interpolation or image URLs
+Ephemeral canvases render that decoy using the original parent's computed font
+family, size, weight and style. Bounds come from a fixed alphabet's glyph metrics,
+not the address or random decoy, with padding and an adjacent-text-aligned baseline.
+Downsampling retains coarse 4-pixel cells and the approved variant C contrast.
+Hard-stop CSS rows upscale those cells without interpolation or image URLs
 that a page's Content Security Policy could block. Transparent cells keep a
-text-like silhouette; stroke shade follows light/dark surrounding text.
+text-like silhouette. CSS color-mix combines the parent's exact computed text
+color (including alpha) with transparent according to synthetic stroke coverage;
+ancestor opacity still composites normally without being multiplied twice.
 Only synthetic pixels are sampled, never original glyphs or their dimensions.
 Decoy strings and canvases are not retained in the DOM. Each inserted pattern
 stays stable on hover and reflow. Unavailable canvas contexts or SecurityError
@@ -41,7 +45,9 @@ produce a logged, visible ASCII fallback; unrelated errors are not swallowed.
 Selection naturally returns hashes without intercepting clipboard events.
 Inline important styles isolate normal host rules; forced-colors mode uses
 visible placeholder text. Deliberately hostile page CSS can still interfere.
-Fixed size avoids revealing email length, but can change layout.
+Dimensions are fixed for a given font, independent of email length, but can change
+layout. Font and color are captured at insertion; later theme/font changes are
+not tracked. Unrenderable tiny fonts also get the logged ASCII fallback.
 Fake-name options stay saved and are disabled in the popup for this style.
 
 Only matched text nodes are replaced; existing parent elements and their event
