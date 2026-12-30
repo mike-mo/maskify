@@ -24,32 +24,62 @@ function getSafeDomain(value) {
 }
 
 chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
-  const fakeEmails = {};
+  const fakeEmails = new Map();
+  const originals = new Set();
   const domain = getSafeDomain(request.domain);
   const { addNumber = true, addLastInitial = false, showAsterisk = true } = request;
+  const names = [...new Set(MASKIFY_NAMES)];
+  const tiers = [{ initial: addLastInitial, number: addNumber }];
+  if (!addLastInitial) tiers.push({ initial: true, number: addNumber });
+  if (!addNumber) tiers.push({ initial: true, number: true });
+  for (const tier of tiers) {
+    tier.remaining = names.length * (tier.initial ? 26 : 1) * (tier.number ? 99 : 1);
+    tier.indices = new Map();
+  }
+  let fallbackIndex = 100n;
 
   function getFakeEmail(baseEmail) {
-    if (!fakeEmails[baseEmail]) {
-      if (request.maskingStyle === 'redacted') {
-        fakeEmails[baseEmail] = '\u2588'.repeat(12);
-        return fakeEmails[baseEmail];
-      }
-      const name = MASKIFY_NAMES[Math.floor(Math.random() * MASKIFY_NAMES.length)];
-      const marker = showAsterisk ? '***' : '';
-
-      let localPart = name;
-      if (addLastInitial) {
-        localPart += '_' + String.fromCharCode(97 + Math.floor(Math.random() * 26));
-      }
-      if (addNumber) {
-        localPart += Math.floor(Math.random() * 99) + 1;
-      }
-
-      const emitted = `${localPart}${marker}@${domain}`;
-      if (!marker) replacements.add(emitted);
-      fakeEmails[baseEmail] = emitted;
+    if (fakeEmails.has(baseEmail)) return fakeEmails.get(baseEmail);
+    if (request.maskingStyle === 'redacted') {
+      const emitted = '\u2588'.repeat(12);
+      fakeEmails.set(baseEmail, emitted);
+      return emitted;
     }
-    return fakeEmails[baseEmail];
+
+    for (const tier of tiers) {
+      while (tier.remaining > 0) {
+        // Sparse Fisher-Yates draws without replacement, even when randomness repeats.
+        const slot = Math.floor(Math.random() * tier.remaining);
+        let index = tier.indices.get(slot) ?? slot;
+        const last = --tier.remaining;
+        if (slot !== last) tier.indices.set(slot, tier.indices.get(last) ?? last);
+        tier.indices.delete(last);
+
+        const name = names[index % names.length];
+        index = Math.floor(index / names.length);
+        let localPart = name;
+        if (tier.initial) {
+          localPart += '_' + String.fromCharCode(97 + index % 26);
+          index = Math.floor(index / 26);
+        }
+        if (tier.number) localPart += index + 1;
+
+        const emitted = `${localPart}${showAsterisk ? '***' : ''}@${domain}`;
+        if (replacements.has(emitted) || originals.has(emitted)) continue;
+        replacements.add(emitted);
+        fakeEmails.set(baseEmail, emitted);
+        return emitted;
+      }
+    }
+
+    // A marker alone cannot guarantee uniqueness after the finite pools run out.
+    let emitted;
+    do {
+      emitted = `${names[0] || 'masked'}_a${fallbackIndex++}***@${domain}`;
+    } while (replacements.has(emitted) || originals.has(emitted));
+    replacements.add(emitted);
+    fakeEmails.set(baseEmail, emitted);
+    return emitted;
   }
 
   function replaceEmailAddresses() {
@@ -59,24 +89,35 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
     });
 
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    const textNodes = [];
     let node;
     while ((node = walker.nextNode())) {
-      node.nodeValue = replace(node.nodeValue);
+      textNodes.push(node);
     }
 
-    document.querySelectorAll('a[href]').forEach(a => {
+    const anchors = document.querySelectorAll('a[href]');
+    const fields = document.querySelectorAll('input, textarea');
+    const collect = str => {
+      for (const match of str.matchAll(EMAIL_RE)) originals.add(match[0]);
+    };
+    // Reserve every source before editing so a new mask cannot hide another original.
+    textNodes.forEach(node => collect(node.nodeValue));
+    anchors.forEach(a => collect(a.getAttribute('href') || ''));
+    fields.forEach(field => {
+      collect(field.value);
+      collect(field.placeholder);
+    });
+    collect(document.title);
+
+    textNodes.forEach(node => { node.nodeValue = replace(node.nodeValue); });
+    anchors.forEach(a => {
       const href = a.getAttribute('href');
       if (href) a.setAttribute('href', replace(href));
     });
 
-    document.querySelectorAll('input').forEach(input => {
-      if (input.value) input.value = replace(input.value);
-      if (input.placeholder) input.placeholder = replace(input.placeholder);
-    });
-
-    document.querySelectorAll('textarea').forEach(textarea => {
-      if (textarea.value) textarea.value = replace(textarea.value);
-      if (textarea.placeholder) textarea.placeholder = replace(textarea.placeholder);
+    fields.forEach(field => {
+      if (field.value) field.value = replace(field.value);
+      if (field.placeholder) field.placeholder = replace(field.placeholder);
     });
 
     const title = document.title;
@@ -160,7 +201,7 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
   }
 
   replaceEmailAddresses();
-  showToast(Object.keys(fakeEmails).length);
+  showToast(fakeEmails.size);
 
   sendResponse({});
 });

@@ -27,6 +27,13 @@ address becomes 12 U+2588 full-block characters in every supported location.
 Text inherits its existing color without inserting styled elements. Fixed
 length avoids revealing email length, but does not guarantee unchanged layout.
 Fake-name options stay saved and are disabled in the popup for this style.
+In Fake Names mode, each format pool is sampled without replacement. Exhausting the preferred pool
+adds an initial, then a number if not already enabled; enabled options are never
+removed. The last finite pool contains names, 26 initials and numbers 1 through
+99. Beyond it, a numbered `***` fallback stays distinct instead of using the
+marker alone as an exhaustion signal. Emitted addresses remain reserved for the
+content script's lifetime, so later activations cannot reuse an existing mask.
+Available pool draws and original-to-mask mappings reset each action.
 
 Repeated addresses share a replacement within that action. The mapping is not
 saved across pages or reloads. Already-maskified addresses are left unchanged

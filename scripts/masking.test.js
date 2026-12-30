@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { test } = require('node:test');
 const vm = require('node:vm');
+const { test } = require('node:test');
 const { chromium } = require('playwright');
 const { startServer } = require('./server');
 
@@ -36,6 +36,126 @@ test('keyboard command forwards the saved masking style and updates the action c
     assert.equal(sent.maskingStyle, maskingStyle);
     assert.equal(saved.maskCount, 4);
   }
+});
+
+function allocationFixture(names, random = 0) {
+  const nodes = [];
+  let listener;
+  const element = () => ({
+    style: {},
+    appendChild() {},
+    animate() {},
+  });
+  const document = {
+    title: '',
+    body: element(),
+    createElement: element,
+    getElementById: () => null,
+    querySelectorAll: () => [],
+    createTreeWalker() {
+      let index = 0;
+      return { nextNode: () => nodes[index++] };
+    },
+  };
+  const context = vm.createContext({
+    MASKIFY_NAMES_EN: names,
+    MASKIFY_NAMES_ES: names,
+    navigator: { language: 'en' },
+    Math: Object.assign(Object.create(Math), { random: () => random }),
+    NodeFilter: { SHOW_TEXT: 4 },
+    document,
+    setTimeout() {},
+    chrome: {
+      runtime: {
+        onMessage: { addListener(callback) { listener = callback; } },
+        getURL: value => value,
+      },
+      i18n: { getMessage: () => '' },
+    },
+  });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'data', 'domain-utils.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'content-scripts', 'content.js'), 'utf8'), context);
+  return {
+    nodes,
+    mask(settings = {}) { listener(settings, {}, () => {}); },
+    add(count, prefix = 'person') {
+      const added = Array.from({ length: count }, (_, index) => ({
+        nodeValue: `${prefix}${index}@team.example`,
+      }));
+      nodes.push(...added);
+      return added;
+    },
+  };
+}
+
+for (const addNumber of [false, true]) {
+  for (const addLastInitial of [false, true]) {
+    for (const showAsterisk of [false, true]) {
+      test(`exhausts distinct pools (number=${addNumber}, initial=${addLastInitial}, marker=${showAsterisk})`, () => {
+        const fixture = allocationFixture(['alice', 'bob', 'alice']);
+        const preferredSize = 2 * (addLastInitial ? 26 : 1) * (addNumber ? 99 : 1);
+        const initialSize = addLastInitial ? 0 : 2 * 26 * (addNumber ? 99 : 1);
+        const numberedSize = addNumber ? 0 : 2 * 26 * 99;
+        const finiteSize = preferredSize + initialSize + numberedSize;
+        const originals = fixture.add(finiteSize + 3);
+        fixture.nodes.push({ nodeValue: originals[0].nodeValue });
+        fixture.mask({ addNumber, addLastInitial, showAsterisk, domain: ' DEMO.TEST ' });
+        const values = originals.map(node => node.nodeValue);
+        assert.equal(new Set(values).size, values.length, 'Constant randomness must never cause collisions');
+        const marker = showAsterisk ? '\\*\\*\\*' : '';
+        const preferred = new RegExp(`^(alice|bob)${addLastInitial ? '_[a-z]' : ''}${addNumber ? '[1-9][0-9]?' : ''}${marker}@demo\\.test$`);
+        assert(values.slice(0, preferredSize).every(value => preferred.test(value)));
+        if (initialSize) {
+          const initial = new RegExp(`^(alice|bob)_[a-z]${addNumber ? '[1-9][0-9]?' : ''}${marker}@demo\\.test$`);
+          assert(values.slice(preferredSize, preferredSize + initialSize).every(value => initial.test(value)));
+        }
+        assert(values.slice(finiteSize).every(value => /^alice_a10[0-2]\*\*\*@demo\.test$/.test(value)));
+        assert.equal(fixture.nodes.at(-1).nodeValue, values[0], 'Repeated originals must share a mask');
+      });
+    }
+  }
+}
+
+test('later activations preserve old masks and reserve their addresses', () => {
+  for (const showAsterisk of [false, true]) {
+    const fixture = allocationFixture(['alice']);
+    const first = fixture.add(2630);
+    const settings = { addNumber: false, addLastInitial: false, showAsterisk };
+    fixture.mask(settings);
+    const before = first.map(node => node.nodeValue);
+    const second = fixture.add(2630, 'new');
+    fixture.mask(settings);
+    assert.deepEqual(first.map(node => node.nodeValue), before);
+    assert.equal(new Set([...first, ...second].map(node => node.nodeValue)).size, 5260);
+    fixture.mask(settings);
+    assert.equal(new Set(fixture.nodes.map(node => node.nodeValue)).size, 5260);
+  }
+});
+
+test('small and empty pools finish safely, including the last random slot', () => {
+  for (const names of [[], ['alice']]) {
+    const fixture = allocationFixture(names, 0.999999);
+    const nodes = fixture.add(30);
+    fixture.mask({ addNumber: false, addLastInitial: false, showAsterisk: false });
+    assert.equal(new Set(nodes.map(node => node.nodeValue)).size, nodes.length);
+    assert(nodes.every(node => !node.nodeValue.includes('undefined')));
+  }
+});
+
+test('a generated candidate cannot be mistaken for a different original', () => {
+  const fixture = allocationFixture(['alice']);
+  fixture.nodes.push(
+    { nodeValue: 'first@team.example' },
+    { nodeValue: 'alice@example.com' },
+    { nodeValue: 'alice_a@example.com' },
+    { nodeValue: 'alice1@example.com' },
+    { nodeValue: 'alice@example.com' },
+  );
+  fixture.mask({ addNumber: false, addLastInitial: false, showAsterisk: false });
+  const values = fixture.nodes.map(node => node.nodeValue);
+  assert.equal(new Set(values.slice(0, 4)).size, 4);
+  assert.equal(values[1], values[4]);
+  assert(values.every(value => !['alice@example.com', 'alice_a@example.com', 'alice1@example.com'].includes(value)));
 });
 
 for (const locale of ['en', 'es']) {
@@ -163,6 +283,27 @@ for (const locale of ['en', 'es']) {
       assert.match(await page.title(), /^([a-z]+\d+\*\*\*@example\.com) \/ \1 \| Support$/);
       assert.equal(await page.locator('#stable').textContent(), 'No email here.');
       assert(message.includes(messages.toastSingular.message.replace('$1', '1')));
+    });
+
+    await t.test('allocates distinct masks beyond the locale name pool and on later activations', async subtest => {
+      const originals = Array.from({ length: 80 }, (_, index) => `person${index}@team.example`);
+      const page = await fixture(subtest, 'Distinct addresses', originals.map(address => `<p class="person">${address}</p>`).join(''));
+      const settings = { addNumber: false, addLastInitial: false, showAsterisk: false };
+      const message = await mask(page, settings);
+      const first = await page.locator('.person').allTextContents();
+      assert.equal(new Set(first).size, 80);
+      assert(first.some(value => /_[a-z]@example\.com$/.test(value)), 'The initial tier must be used after names run out');
+      assert(message.includes(messages.toastPlural.message.replace('$1', '80')));
+      await page.evaluate(() => {
+        const node = document.createElement('p');
+        node.className = 'person';
+        node.textContent = 'new@team.example';
+        document.body.appendChild(node);
+      });
+      await mask(page, settings);
+      const second = await page.locator('.person').allTextContents();
+      assert.deepEqual(second.slice(0, 80), first);
+      assert.equal(new Set(second).size, 81);
     });
 
     for (const showAsterisk of [true, false]) {

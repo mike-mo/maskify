@@ -14,6 +14,10 @@ If Maskify has been useful to you, consider [buying me a coffee ☕](https://buy
 
 Click **Mask Emails** in the popup to replace email addresses on the current page with made-up ones, such as `alice7***@example.com`. Repeated addresses get the same replacement during that action. A notification in the top-right corner shows how many different addresses were replaced.
 
+Different addresses get distinct replacements. If your preferred format runs out
+of combinations, Maskify adds initials, then numbers as needed. After those
+combinations run out, it uses a unique numbered replacement with `***`.
+
 Replacements use `example.com` by default. You can choose a different domain in the popup.
 
 Maskify replaces email addresses in page text, the current tab's title, email links, and form fields, including filled-in values and placeholders.
