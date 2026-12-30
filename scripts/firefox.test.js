@@ -169,12 +169,23 @@ for (const locale of ['en', 'es']) {
     `), bar);
     const tile = await driver.executeScript(`
       const node = document.querySelector("#address maskify-redaction");
+      const box = node.getBoundingClientRect();
+      const selected = getSelection().getRangeAt(0).getBoundingClientRect();
+      const marker = document.createElement("i");
+      marker.style.cssText = "all:initial!important;display:inline-block!important;width:0!important;height:0!important;vertical-align:baseline!important";
+      node.append(marker);
+      const nativeBaseline = marker.getBoundingClientRect().bottom;
+      marker.remove();
       const cell = Math.max(2, Math.round(parseFloat(getComputedStyle(node.parentElement).fontSize) / 4));
-      return { width: node.getBoundingClientRect().width, cell,
+      return { width: box.width, cell, nativeBaseline,
+        baseline: box.bottom + parseFloat(getComputedStyle(node).verticalAlign),
+        selectionLeft: selected.left - box.left, selectionRight: selected.right - box.left,
         renderedCell: parseFloat(getComputedStyle(node).backgroundSize.split(",")[0].split(" ")[1]) };
     `);
     assert(tile.width > 0 && tile.width % tile.cell === 0);
     assert.equal(tile.renderedCell, tile.cell);
+    assert(Math.abs(tile.nativeBaseline - tile.baseline) <= 1);
+    assert(tile.selectionLeft > 0 && tile.selectionRight < tile.width);
     assert.equal(await driver.findElement(By.id('link')).getDomAttribute('href'), `mailto:${bar}`);
     assert.equal(await driver.findElement(By.id('email')).getAttribute('value'), bar);
     assert.equal(await driver.findElement(By.id('notes')).getAttribute('value'), bar);

@@ -27,6 +27,7 @@ const MASKIFY_REDACTION = (() => {
     sourceContext.font = font;
     const glyphAlphabet = `${alphabet}@.`;
     const metrics = sourceContext.measureText(glyphAlphabet);
+    const textWidth = sourceContext.measureText(text).width;
     const ascent = Math.ceil(Math.max(metrics.fontBoundingBoxAscent || 0, metrics.actualBoundingBoxAscent));
     const descent = Math.ceil(Math.max(metrics.fontBoundingBoxDescent || 0, metrics.actualBoundingBoxDescent));
     const glyphs = Array.from(glyphAlphabet, character => sourceContext.measureText(character));
@@ -52,16 +53,27 @@ const MASKIFY_REDACTION = (() => {
     const pixels = coarseContext.getImageData(0, 0, coarse.width, coarse.height).data;
     const rows = [];
     let visible = false;
+    let inkLeft = width;
+    let inkRight = 0;
     for (let y = 0; y < coarse.height; y++) {
       const cells = [];
       for (let x = 0; x < coarse.width; x++) {
         const alpha = Math.min(255, Math.round(pixels[(y * coarse.width + x) * 4 + 3] * 1.8 / 64) * 64) / 255;
-        if (alpha > 0) visible = true;
+        if (alpha > 0) {
+          visible = true;
+          inkLeft = Math.min(inkLeft, x * cell);
+          inkRight = Math.max(inkRight, (x + 1) * cell);
+        }
         cells.push(`color-mix(in srgb, ${context.color} ${alpha * 100}%, transparent) ${x * cell}px ${(x + 1) * cell}px`);
       }
       rows.push(`linear-gradient(90deg, ${cells.join(', ')})`);
     }
-    return visible ? { image: rows.join(', '), width, height, baseline, cell } : null;
+    return visible ? {
+      image: rows.join(', '), width, height, baseline, cell,
+      lineHeight: ascent + descent, paddingTop: padding, inkLeft,
+      // CSS tracking contributes to all eight native caret advances.
+      letterSpacing: (inkRight - inkLeft - textWidth) / text.length,
+    } : null;
   }
 
   function create(contextElement) {
@@ -96,6 +108,11 @@ const MASKIFY_REDACTION = (() => {
       if (pattern) {
         styles.width = `${pattern.width}px`;
         styles.height = `${pattern.height}px`;
+        styles['box-sizing'] = 'border-box';
+        styles['padding-top'] = `${pattern.paddingTop}px`;
+        styles['padding-left'] = `${pattern.inkLeft}px`;
+        styles['line-height'] = `${pattern.lineHeight}px`;
+        styles['letter-spacing'] = `${pattern.letterSpacing}px`;
         styles['vertical-align'] = `${pattern.baseline - pattern.height}px`;
         styles.overflow = 'hidden';
         styles['background-size'] = `${pattern.width}px ${pattern.cell}px`;

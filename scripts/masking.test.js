@@ -477,7 +477,7 @@ for (const locale of ['en', 'es']) {
       assert(repeated.includes(messages.toastNoEmails.message));
     });
 
-    await t.test('matches host fonts, exact colors and opacity with baseline-aligned transparent pixels', async subtest => {
+    await t.test('matches host styling and aligns native hash selection with synthetic pixels', async subtest => {
       const cases = [
         { font: 'normal 400 10px Arial', color: [15, 100, 170, 0.55], background: [245, 230, 202], opacity: 1 },
         { font: 'italic 700 24px Georgia', color: [180, 40, 60, 1], background: [255, 255, 255], opacity: 1 },
@@ -486,6 +486,11 @@ for (const locale of ['en', 'es']) {
         { font: 'normal 400 16px Arial', color: [0, 120, 212, 1], background: [255, 255, 255], opacity: 1 },
         { font: 'normal 400 64px Arial', color: [0, 120, 212, 1], background: [255, 255, 255], opacity: 1 },
         { font: 'normal 700 8px Arial', color: [0, 120, 212, 1], background: [255, 255, 255], opacity: 1 },
+        { font: 'italic 700 48px Georgia', color: [35, 65, 90, 1], background: [232, 239, 252], opacity: 1 },
+        { font: 'normal 400 16px Georgia', color: [35, 65, 90, 1], background: [255, 255, 255], opacity: 1 },
+        { font: 'normal 400 10px Georgia', color: [35, 65, 90, 1], background: [255, 255, 255], opacity: 1 },
+        { font: "normal 400 10px 'Courier New'", color: [65, 205, 125, 1], background: [18, 26, 31], opacity: 1 },
+        { font: "normal 700 48px 'Courier New'", color: [65, 205, 125, 1], background: [18, 26, 31], opacity: 1 },
       ];
       const page = await fixture(subtest, 'Host styling', cases.map((item, index) => `
         <div id="host-${index}" style="font:${item.font};color:rgba(${item.color.join(',')});background:rgb(${item.background.join(',')});opacity:${item.opacity};white-space:nowrap">
@@ -511,6 +516,22 @@ for (const locale of ['en', 'es']) {
           getSelection().removeAllRanges();
           getSelection().addRange(range);
           const selected = getSelection().toString();
+          const selectionBox = range.getBoundingClientRect();
+          const carets = Array.from({ length: short.firstChild.length + 1 }, (_, offset) => {
+            const caret = document.createRange();
+            caret.setStart(short.firstChild, offset);
+            caret.collapse(true);
+            return caret.getBoundingClientRect().left - box.left;
+          });
+          const nativeMarker = document.createElement('i');
+          nativeMarker.style.cssText = 'all:initial!important;display:inline-block!important;width:0!important;height:0!important;vertical-align:baseline!important';
+          short.append(nativeMarker);
+          const nativeBaseline = nativeMarker.getBoundingClientRect().bottom;
+          nativeMarker.remove();
+          const partial = document.createRange();
+          partial.setStart(short.firstChild, 4);
+          partial.setEnd(short.firstChild, 8);
+          const partialBox = partial.getBoundingClientRect();
           getSelection().removeAllRanges();
           return {
             font: [style.fontFamily, style.fontSize, style.fontWeight, style.fontStyle],
@@ -518,6 +539,10 @@ for (const locale of ['en', 'es']) {
             width: box.width, height: box.height, otherWidth: other.width, otherHeight: other.height,
             baseline: box.bottom + parseFloat(style.verticalAlign),
             markerBaseline: node.querySelector('.baseline').getBoundingClientRect().bottom,
+            nativeBaseline, carets,
+            partial: { text: partial.toString(), left: partialBox.left - box.left, right: partialBox.right - box.left },
+            selection: { left: selectionBox.left - box.left, right: selectionBox.right - box.left,
+              top: selectionBox.top - box.top, bottom: selectionBox.bottom - box.top },
             background: style.backgroundColor, pattern: style.backgroundImage, selected,
             cell: parseFloat(style.backgroundSize.split(',')[0].split(' ')[1]),
             positions: style.backgroundPosition,
@@ -529,6 +554,13 @@ for (const locale of ['en', 'es']) {
         assert.equal(state.width, state.otherWidth, 'Original lengths cannot affect dimensions');
         assert.equal(state.height, state.otherHeight);
         assert(Math.abs(state.baseline - state.markerBaseline) <= 1, 'Decoy baseline must match adjacent text');
+        assert(Math.abs(state.nativeBaseline - state.markerBaseline) <= 1, 'Native hashes must share the decoy and surrounding text baseline');
+        assert(state.carets.every((caret, index) => index === 0 || caret > state.carets[index - 1]));
+        assert(Math.abs(state.carets[0] - state.selection.left) <= 2);
+        assert(Math.abs(state.carets.at(-1) - state.selection.right) <= 2);
+        assert.equal(state.partial.text, '####');
+        assert(Math.abs(state.partial.left - state.carets[4]) <= 2);
+        assert(Math.abs(state.partial.right - state.selection.right) <= 2);
         const cell = Math.max(2, Math.round(parseFloat(state.parentFont[1]) / 4));
         assert.equal(state.cell, cell);
         assert(state.width % cell === 0 && state.height % cell === 0);
@@ -582,11 +614,15 @@ for (const locale of ['en', 'es']) {
               }));
           };
           const columns = Math.ceil((image.width - center) / cell);
+          const ink = cells.map((pixel, index) => ({ pixel,
+            x: index % columns * cell, y: Math.floor(index / columns) * cell })).filter(({ pixel }) => !clear(pixel));
           return {
             valid: cells.every(valid),
             invalid: cells.filter(pixel => !valid(pixel)).slice(0, 4),
             visible: cells.filter(pixel => !clear(pixel)).length,
             flat,
+            ink: { left: Math.min(...ink.map(point => point.x)), right: Math.max(...ink.map(point => point.x)) + cell,
+              top: Math.min(...ink.map(point => point.y)), bottom: Math.max(...ink.map(point => point.y)) + cell },
             clearEdges: cells.every((pixel, index) =>
               index < columns || index >= cells.length - columns || index % columns === 0 ||
               index % columns === columns - 1 ? clear(pixel) : true),
@@ -596,7 +632,26 @@ for (const locale of ['en', 'es']) {
         assert(rendered.visible > 3, 'Small and large fonts must render visible synthetic strokes');
         assert(rendered.clearEdges, `Host ${index}: padding must prevent clipping on every edge`);
         assert(rendered.flat, `Host ${index}: screenshot pixels must retain coarse font-relative cells`);
+        assert(Math.abs(state.selection.left - rendered.ink.left) <= cell,
+          `Host ${index}: native selection must begin at the synthetic ink`);
+        assert(Math.abs(state.selection.right - rendered.ink.right) <= cell,
+          `Host ${index}: native selection must span the synthetic ink`);
+        const overlap = Math.min(state.selection.bottom, rendered.ink.bottom) - Math.max(state.selection.top, rendered.ink.top);
+        assert(overlap >= (rendered.ink.bottom - rendered.ink.top) * 0.75,
+          `Host ${index}: native selection must overlap the decorative glyph band`);
       }
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: server.origin });
+      await page.bringToFront();
+      await page.locator('#host-7 .short maskify-redaction').evaluate(node => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+      });
+      await page.keyboard.press('Control+c');
+      assert(await page.evaluate(async () => await navigator.clipboard.readText() === '########'),
+        'Native browser copy must produce exactly eight ASCII hashes');
+      await page.evaluate(() => getSelection().removeAllRanges());
       assert(sizes[0] < sizes[1] && sizes[1] < sizes[3], 'Geometry must follow font size rather than a fixed tile');
       assert.equal(cells[0], 3);
       assert.equal(cells[4], 4);
@@ -660,8 +715,8 @@ for (const locale of ['en', 'es']) {
         assert.match(draw.text, /^[a-z2-9]{4}@[a-z2-9]{3}\.[a-z2-9]{3}$/);
       }
       assert(results.measured.length > 0);
-      assert(results.measured.every(text => text.length === 1 || text === 'abcdefghjkmnpqrstuvwxyz23456789@.'),
-        'Canvas bounds may measure only the fixed glyph alphabet, never addresses or decoy strings');
+      assert(results.measured.every(text => text.length === 1 || text === 'abcdefghjkmnpqrstuvwxyz23456789@.' || text === '########'),
+        'Canvas layout may measure only the fixed alphabet and ASCII placeholder, never addresses or decoy strings');
       const normalizedFont = await page.evaluate(font => {
         const context = document.createElement('canvas').getContext('2d');
         context.font = font;

@@ -70,6 +70,8 @@ Redacted mode ignores the domain, number, initial and `***` options without
 discarding their saved values. The shortcut uses the saved style too. Both
 styles cover the same page locations and count different original addresses.
 Mosaics contain only `########`, which you can select and copy as ASCII text.
+Hash text shares the decorative baseline and spans the synthetic ink with adjusted
+spacing. Native selection still uses font glyph metrics, not individual pixel cells.
 Inputs, textareas, tab titles, link destinations, editable text and other
 markup that cannot safely host tiles use plain `########` instead. High-contrast
 mode also displays the placeholder text.

@@ -48,6 +48,11 @@ Decoy strings and canvases are not retained in the DOM. Each inserted pattern
 stays stable on hover and reflow. Unavailable canvas contexts or SecurityError
 produce a logged, visible ASCII fallback; unrelated errors are not swallowed.
 Selection naturally returns hashes without intercepting clipboard events.
+Native hash text uses font-metric line height and canvas-aligned top padding.
+Its left padding and tracking follow only the synthetic ink bounds; measuring the
+fixed ASCII placeholder aligns the eight native characters with the twelve-character
+decoy without changing the font. Native caret advances follow that span, but selection
+height and hash shapes remain browser/font-dependent rather than matching pixel cells.
 Inline important styles isolate normal host rules; forced-colors mode uses
 visible placeholder text. Deliberately hostile page CSS can still interfere.
 Dimensions are fixed for a given font, independent of email length, but can change
