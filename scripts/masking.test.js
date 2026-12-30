@@ -609,20 +609,26 @@ for (const locale of ['en', 'es']) {
         nodes.map(node => getComputedStyle(node).backgroundImage)), patterns);
     });
 
-    await t.test('renders only fixed-length decoys and shows ASCII when canvas access is blocked', async subtest => {
+    await t.test('renders fixed-length email-shaped decoys and shows ASCII when canvas access is blocked', async subtest => {
       const page = await fixture(subtest, 'Decoy rendering', `<p>${ADDRESS}</p>`);
       const helper = fs.readFileSync(path.join(ROOT, 'data', 'redaction.js'), 'utf8');
       const results = await page.evaluate(source => {
         const create = new Function(`${source}; return MASKIFY_REDACTION.create;`)();
         const originalDraw = CanvasRenderingContext2D.prototype.fillText;
+        const originalMeasure = CanvasRenderingContext2D.prototype.measureText;
         const originalRead = CanvasRenderingContext2D.prototype.getImageData;
         const originalContext = HTMLCanvasElement.prototype.getContext;
         const drawn = [];
+        const measured = [];
         const fallback = [];
         try {
           CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
             drawn.push({ text, font: this.font });
             return originalDraw.call(this, text, ...args);
+          };
+          CanvasRenderingContext2D.prototype.measureText = function (text) {
+            measured.push(text);
+            return originalMeasure.call(this, text);
           };
           document.body.append(create(document.body));
           for (const restriction of ['unavailable', 'security']) {
@@ -641,14 +647,21 @@ for (const locale of ['en', 'es']) {
           }
         } finally {
           CanvasRenderingContext2D.prototype.fillText = originalDraw;
+          CanvasRenderingContext2D.prototype.measureText = originalMeasure;
           CanvasRenderingContext2D.prototype.getImageData = originalRead;
           HTMLCanvasElement.prototype.getContext = originalContext;
         }
         const host = getComputedStyle(document.body);
-        return { drawn, fallback, font: `${host.fontStyle} ${host.fontWeight} ${host.fontSize} ${host.fontFamily}` };
+        return { drawn, measured, fallback, font: `${host.fontStyle} ${host.fontWeight} ${host.fontSize} ${host.fontFamily}` };
       }, helper);
       assert.equal(results.drawn.length, 2);
-      for (const draw of results.drawn) assert.match(draw.text, /^[a-z2-9]{12}$/);
+      for (const draw of results.drawn) {
+        assert.equal(draw.text.length, 12);
+        assert.match(draw.text, /^[a-z2-9]{4}@[a-z2-9]{3}\.[a-z2-9]{3}$/);
+      }
+      assert(results.measured.length > 0);
+      assert(results.measured.every(text => text.length === 1 || text === 'abcdefghjkmnpqrstuvwxyz23456789@.'),
+        'Canvas bounds may measure only the fixed glyph alphabet, never addresses or decoy strings');
       const normalizedFont = await page.evaluate(font => {
         const context = document.createElement('canvas').getContext('2d');
         context.font = font;

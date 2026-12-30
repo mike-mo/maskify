@@ -13,8 +13,9 @@ const MASKIFY_REDACTION = (() => {
 
   function createPattern(context) {
     const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
-    const random = crypto.getRandomValues(new Uint8Array(12));
-    const decoy = Array.from(random, value => alphabet[value % alphabet.length]).join('');
+    const random = crypto.getRandomValues(new Uint8Array(10));
+    const letters = Array.from(random, value => alphabet[value % alphabet.length]).join('');
+    const decoy = `${letters.slice(0, 4)}@${letters.slice(4, 7)}.${letters.slice(7)}`;
     const source = document.createElement('canvas');
     const sourceContext = source.getContext('2d');
     const coarse = document.createElement('canvas');
@@ -24,16 +25,17 @@ const MASKIFY_REDACTION = (() => {
     const font = `${context.fontStyle} ${context.fontWeight} ${context.fontSize} ${context.fontFamily}`;
     const cell = Math.max(2, Math.round(parseFloat(context.fontSize) / 4));
     sourceContext.font = font;
-    const metrics = sourceContext.measureText(alphabet);
+    const glyphAlphabet = `${alphabet}@.`;
+    const metrics = sourceContext.measureText(glyphAlphabet);
     const ascent = Math.ceil(Math.max(metrics.fontBoundingBoxAscent || 0, metrics.actualBoundingBoxAscent));
     const descent = Math.ceil(Math.max(metrics.fontBoundingBoxDescent || 0, metrics.actualBoundingBoxDescent));
-    const glyphs = Array.from(alphabet, character => sourceContext.measureText(character));
+    const glyphs = Array.from(glyphAlphabet, character => sourceContext.measureText(character));
     const advance = Math.max(...glyphs.map(glyph =>
       Math.max(glyph.width, glyph.actualBoundingBoxLeft + glyph.actualBoundingBoxRight)));
     const padding = cell * 2;
     const left = Math.ceil(Math.max(0, ...glyphs.map(glyph => glyph.actualBoundingBoxLeft))) + padding;
     // Bounds depend on the font and a fixed alphabet, never the source or random decoy.
-    const width = Math.ceil((advance * random.length + left + padding) / cell) * cell;
+    const width = Math.ceil((advance * decoy.length + left + padding) / cell) * cell;
     const height = Math.ceil((ascent + descent + padding * 2) / cell) * cell;
     const baseline = ascent + padding;
     source.width = width * 4;

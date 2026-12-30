@@ -28,10 +28,13 @@ address becomes the ASCII placeholder `########`. Rich HTML text uses an inline
 plain fields, editable content, foreign namespaces, link destinations and titles
 use hashes only. The shared `data/redaction.js` helper also renders the popup
 preview. Tiles contain no original email, data attributes or accessible labels.
-Web Crypto generates exactly 12 nonsense characters without any address input.
+Web Crypto generates 10 nonsense characters without any address input. A fixed
+four-character local part, three-character domain and three-character suffix
+separated by one `@` and one dot form the approved 12-character email-shaped decoy.
 Ephemeral canvases render that decoy using the original parent's computed font
-family, size, weight and style. Bounds come from a fixed alphabet's glyph metrics,
-not the address or random decoy, with padding and an adjacent-text-aligned baseline.
+family, size, weight and style. Bounds come from a fixed alphabet's glyph metrics
+(including `@` and dot), not the address or random decoy, with padding and an
+adjacent-text-aligned baseline.
 Downsampling uses cells rounded to one quarter of the font size, at least 2px,
 with the approved variant C contrast. Normal 16px text keeps 4px cells; large
 display text increases cell size rather than revealing finer dummy glyph details.

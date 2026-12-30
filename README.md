@@ -73,13 +73,15 @@ Mosaics contain only `########`, which you can select and copy as ASCII text.
 Inputs, textareas, tab titles, link destinations, editable text and other
 markup that cannot safely host tiles use plain `########` instead. High-contrast
 mode also displays the placeholder text.
-Each tile pixelates independently generated nonsense letters into coarse cells
-on a transparent background. Cells scale with the font (4 pixels at 16px text,
+Each tile pixelates independently generated `local@domain.tld`-shaped nonsense
+into coarse cells on a transparent background. The decoy always contains 12
+characters, including one `@` and one dot, unrelated to the original address.
+Cells scale with the font (4 pixels at 16px text,
 with a 2-pixel minimum), so display text stays coarse too.
 Lettering matches the surrounding font family,
 size, weight, style and text color, including color opacity. Tile dimensions follow
 that font, not the original address or its length. Recovering decoy letters would
-reveal only nonsense.
+reveal only the synthetic address.
 Patterns are generated once and remain stable after insertion. No original email
 is rendered or stored in the tile. If canvas rendering is unavailable or blocked,
 the tile displays plain hashes. CSS cells need no image URLs.

@@ -9,7 +9,7 @@ Maskify replaces email addresses on the current page with made-up ones for scree
 Open Maskify and click **Mask Emails**, or press **Alt+Shift+M**. It replaces addresses in page text, the current tab's title, email links, and form fields. Repeated addresses get the same replacement during that action.
 
 Features:
-- Choose **Fake Names** (default) or **Redacted**, pixelated decoy lettering that copies as ASCII `########`. Each sample pixelates independently generated nonsense letters, never the original email or its length. The lettering follows the surrounding font and text color on a transparent background. Fields and tab titles use plain hashes. Fake-name formatting options stay saved when redaction is selected.
+- Choose **Fake Names** (default) or **Redacted**, pixelated decoy lettering that copies as ASCII `########`. Each sample pixelates independently generated nonsense shaped like `local@domain.tld`, never the original email, format or length. The lettering follows the surrounding font and text color on a transparent background. Fields and tab titles use plain hashes. Fake-name formatting options stay saved when redaction is selected.
 - 🌐 Choose a domain for the maskified addresses, or keep the `example.com` default.
 - ⚙️ Add a random number, a random initial, or the `***` marker. A preview shows the format as you change the options.
 - 💾 Click **Mask Emails** to apply your chosen format and save your preferences for next time.
@@ -27,7 +27,7 @@ Maskify cambia las direcciones de correo de la página por otras inventadas para
 Abre Maskify y pulsa **Enmascarar correos**, o usa **Alt+Shift+M**. Sustituye direcciones en el texto, el título de la pestaña actual, los enlaces de correo y los campos de formulario. La misma dirección recibe el mismo reemplazo durante esa acción.
 
 Funciones:
-- Elige **Nombres ficticios** (predeterminado) o **Censurado**, texto de señuelo pixelado que se copia como `########`. Cada muestra pixela letras aleatorias sin sentido, nunca el correo original ni su longitud. Las letras siguen la fuente y el color del texto circundante sobre un fondo transparente. Los campos y el título de la pestaña usan estos caracteres sin decoración. Los ajustes de los nombres se conservan al elegir la censura.
+- Elige **Nombres ficticios** (predeterminado) o **Censurado**, texto de señuelo pixelado que se copia como `########`. Cada muestra pixela texto aleatorio sin sentido con forma de `local@dominio.tld`, nunca el correo original, su formato ni su longitud. Las letras siguen la fuente y el color del texto circundante sobre un fondo transparente. Los campos y el título de la pestaña usan estos caracteres sin decoración. Los ajustes de los nombres se conservan al elegir la censura.
 - 🌐 Elige un dominio para las direcciones sustituidas o conserva el predeterminado `example.com`.
 - ⚙️ Agrega un número aleatorio, una inicial aleatoria o el marcador `***`. La vista previa muestra el formato mientras cambias las opciones.
 - 💾 Pulsa **Enmascarar correos** para aplicar el formato elegido y guardar tus preferencias para la próxima vez.

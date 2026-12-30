@@ -228,8 +228,8 @@ owner review/merge, and finalization/attachment run after integration on main.
 ### Integrated changes awaiting the next release
 
 The distinct-address allocator, saved Fake Names/Redacted style with synthetic
-pixelated decoy lettering matched to surrounding font/text color, font-scaled
-coarse cells and ASCII copy/fallback text, and refreshed
+pixelated email-shaped decoy lettering matched to surrounding font/text color,
+font-scaled coarse cells and ASCII copy/fallback text, and refreshed
 English/Spanish screenshots are prepared together. Raw pre-composition PNGs
 are retained under each locale's `screenshots/LOCALE/raw/` directory, including
 the alternate redaction views. They are source material, not listing uploads.
