@@ -24,14 +24,20 @@ domain or the `example.com` default.
 
 The saved `maskingStyle` defaults to `fakeNames`. With `redacted`, each original
 address becomes the ASCII placeholder `########`. Rich HTML text uses an inline
-`maskify-redaction` element with an independent fixed 128 x 24 pixel mosaic;
+`maskify-redaction` element with independent fixed 128 x 28 pixelated decoy lettering;
 plain fields, editable content, foreign namespaces, link destinations and titles
 use hashes only. The shared `data/redaction.js` helper also renders the popup
 preview. Tiles contain no original email, data attributes or accessible labels.
-Web Crypto supplies fresh cluster positions, grayscale shades and cell variation
-without any input from the address. Six hard-stop CSS rows form flat 4 x 4 cells,
-without image URLs that a page's Content Security Policy could block. Each
-inserted pattern stays stable on hover and reflow.
+Web Crypto generates exactly 12 nonsense characters without any address input.
+Ephemeral canvases render that decoy at a fixed font/baseline, downsample it to
+32 x 7 cells and quantize stroke opacity with the approved variant C contrast.
+Seven hard-stop CSS rows upscale those cells without interpolation or image URLs
+that a page's Content Security Policy could block. Transparent cells keep a
+text-like silhouette; stroke shade follows light/dark surrounding text.
+Only synthetic pixels are sampled, never original glyphs or their dimensions.
+Decoy strings and canvases are not retained in the DOM. Each inserted pattern
+stays stable on hover and reflow. Unavailable canvas contexts or SecurityError
+produce a logged, visible ASCII fallback; unrelated errors are not swallowed.
 Selection naturally returns hashes without intercepting clipboard events.
 Inline important styles isolate normal host rules; forced-colors mode uses
 visible placeholder text. Deliberately hostile page CSS can still interfere.

@@ -122,7 +122,7 @@ listing pack, not an extension. No Chrome store upload is automated.
 ### Integrated changes awaiting the next release
 
 The distinct-address allocator, saved Fake Names/Redacted style with synthetic
-pixel mosaics and ASCII copy/fallback text, and refreshed
+pixelated decoy lettering and ASCII copy/fallback text, and refreshed
 English/Spanish screenshots are prepared together. Raw pre-composition PNGs
 are retained under each locale's `screenshots/LOCALE/raw/` directory, including
 the alternate redaction views. They are source material, not listing uploads.

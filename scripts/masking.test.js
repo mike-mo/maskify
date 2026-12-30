@@ -390,8 +390,8 @@ for (const locale of ['en', 'es']) {
         assert.equal(mosaic.text, bar);
         assert.equal(mosaic.selected, bar);
         assert.equal(mosaic.width, 128);
-        assert.equal(mosaic.height, 24);
-        assert.equal(mosaic.background.match(/linear-gradient/g).length, 6);
+        assert.equal(mosaic.height, 28);
+        assert.equal(mosaic.background.match(/linear-gradient/g).length, 7);
         assert.deepEqual(mosaic.attributes, ['style']);
       }
       assert.equal(new Set(mosaics.map(mosaic => mosaic.background)).size, mosaics.length);
@@ -407,16 +407,16 @@ for (const locale of ['en', 'es']) {
           canvas.height = image.height;
           const context = canvas.getContext('2d');
           context.drawImage(image, 0, 0);
-          const pixels = context.getImageData(0, 0, 128, 24).data;
+          const pixels = context.getImageData(0, 0, 128, 28).data;
           const cells = [];
-          for (let y = 0; y < 24; y++) {
+          for (let y = 0; y < 28; y++) {
             for (let x = 0; x < 128; x++) {
               const offset = (y * 128 + x) * 4;
               if (pixels[offset] !== pixels[offset + 1] || pixels[offset] !== pixels[offset + 2] ||
                   pixels[offset + 3] !== 255) throw new Error('Pattern must be opaque grayscale');
               if (x % 4 === 2 && y % 4 === 2) {
                 const interior = ((y - 1) * 128 + x - 1) * 4;
-                if (pixels[offset] !== pixels[interior]) throw new Error('Pixels must form flat 4px tiles');
+                if (Math.abs(pixels[offset] - pixels[interior]) > 1) throw new Error('Pixels must form flat 4px tiles');
                 cells.push(pixels[offset]);
               }
             }
@@ -425,8 +425,12 @@ for (const locale of ['en', 'es']) {
         }, png.toString('base64')));
       }
       for (const cells of patterns) {
-        assert(new Set(cells).size > 20, 'Pattern must have varied tile shades');
-        assert(Math.max(...cells) - Math.min(...cells) > 40, 'Pattern needs visible grayscale variation');
+        assert(cells.every(shade => [255, 200, 144, 89, 34].some(level => Math.abs(shade - level) <= 1)),
+          'Lettering uses quantized stroke opacity, allowing compositor rounding');
+        assert(cells.slice(0, 32).every(shade => shade === 255), 'Space above the glyphs must stay clear');
+        assert(cells.filter(shade => shade < 250).length > 20, 'The baseline must have visible strokes');
+        assert(cells.filter(shade => shade === 255).length > cells.length * 0.3, 'The background must stay sparse');
+        assert(Math.max(...cells) - Math.min(...cells) > 60, 'Lettering needs visible contrast');
         for (const period of [1, 2, 4, 8, 16]) {
           assert(cells.some((shade, index) => index % 32 >= period && shade !== cells[index - period]),
             `Pattern must not repeat every ${period} columns`);
@@ -463,12 +467,59 @@ for (const locale of ['en', 'es']) {
       assert(repeated.includes(messages.toastNoEmails.message));
     });
 
+    await t.test('renders only fixed-length decoys and shows ASCII when canvas access is blocked', async subtest => {
+      const page = await fixture(subtest, 'Decoy rendering', `<p>${ADDRESS}</p>`);
+      const helper = fs.readFileSync(path.join(ROOT, 'data', 'redaction.js'), 'utf8');
+      const results = await page.evaluate(source => {
+        const create = new Function(`${source}; return MASKIFY_REDACTION.create;`)();
+        const originalDraw = CanvasRenderingContext2D.prototype.fillText;
+        const originalRead = CanvasRenderingContext2D.prototype.getImageData;
+        const originalContext = HTMLCanvasElement.prototype.getContext;
+        const drawn = [];
+        const fallback = [];
+        try {
+          CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+            drawn.push(text);
+            return originalDraw.call(this, text, ...args);
+          };
+          document.body.append(create(document.body));
+          for (const restriction of ['unavailable', 'security']) {
+            HTMLCanvasElement.prototype.getContext = restriction === 'unavailable'
+              ? () => null : originalContext;
+            CanvasRenderingContext2D.prototype.getImageData = function () {
+              throw new DOMException('Canvas access blocked', 'SecurityError');
+            };
+            const tile = create(document.body);
+            document.body.append(tile);
+            fallback.push({
+              text: tile.textContent,
+              background: getComputedStyle(tile).backgroundImage,
+              color: getComputedStyle(tile).color,
+            });
+          }
+        } finally {
+          CanvasRenderingContext2D.prototype.fillText = originalDraw;
+          CanvasRenderingContext2D.prototype.getImageData = originalRead;
+          HTMLCanvasElement.prototype.getContext = originalContext;
+        }
+        return { drawn, fallback };
+      }, helper);
+      assert.equal(results.drawn.length, 1);
+      assert.match(results.drawn[0], /^[a-z2-9]{12}$/);
+      for (const fallback of results.fallback) {
+        assert.equal(fallback.text, '########');
+        assert.equal(fallback.background, 'none');
+        assert.notEqual(fallback.color, 'rgba(0, 0, 0, 0)');
+      }
+    });
+
     await t.test('preserves parent handlers and avoids executable content, editable markup and foreign namespaces', async subtest => {
       const page = await fixture(subtest, 'Masking safety', `
         <style id="host-style">span, maskify-redaction { display: none !important; color: red !important; width: 0 !important; } /* code@team.example */</style>
         <script id="code" type="application/json">{"email":"script@team.example"}</script>
         <p id="mixed">Start <strong id="nested">${ADDRESS}</strong> and second@team.example. End</p>
         <a id="link" href="mailto:${ADDRESS}">${ADDRESS}</a>
+        <p id="dark" style="background: #192433; color: rgb(235, 235, 235)">${ADDRESS}</p>
         <div id="editable" contenteditable="true">${ADDRESS}</div>
         <select><option id="option">${ADDRESS}</option></select>
         <svg><text id="svg">${ADDRESS}</text></svg>
@@ -500,6 +551,8 @@ for (const locale of ['en', 'es']) {
       assert.equal(await tile.evaluate(node => getComputedStyle(node).display), 'inline-block');
       assert.equal(await tile.evaluate(node => getComputedStyle(node).color), 'rgba(0, 0, 0, 0)');
       assert.match(await tile.evaluate(node => getComputedStyle(node).backgroundImage), /^linear-gradient/);
+      assert((await page.locator('#dark maskify-redaction').evaluate(node => getComputedStyle(node).backgroundImage))
+        .includes('235, 235, 235'));
       assert.equal((await tile.boundingBox()).width, 128);
       await page.emulateMedia({ forcedColors: 'active' });
       await page.evaluate(() => {

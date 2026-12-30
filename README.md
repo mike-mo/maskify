@@ -58,7 +58,7 @@ Open a web page, click the Maskify icon in the toolbar, then click **Mask Emails
 
 The popup has a few options for controlling how replacements look:
 
-- **Masking style**: use **Fake Names** (default), or **Redacted** for a fixed-size synthetic pixel mosaic that does not reveal the original email length or character shapes
+- **Masking style**: use **Fake Names** (default), or **Redacted** for fixed-size pixelated decoy lettering that does not reveal the original email length or character shapes
 - **Domain**: choose a domain for the addresses, or leave it blank to use `example.com`
 - **Add number**: appends a random number to the name (e.g. `alice7`)
 - **Add random initial**: appends an underscore and a random letter (e.g. `alice_r`)
@@ -73,10 +73,13 @@ Mosaics contain only `########`, which you can select and copy as ASCII text.
 Inputs, textareas, tab titles, link destinations, editable text and other
 markup that cannot safely host tiles use plain `########` instead. High-contrast
 mode also displays the placeholder text.
-Each tile has its own randomized grayscale clusters, generated once and
-unrelated to the address. The pattern is decorative, not real
-pixelation of an email. No original email is stored in the tile.
-The fixed 128 x 24 pixel tile may change the page layout.
+Each tile pixelates independently generated nonsense letters into coarse 4-pixel
+cells on a transparent background. The decoy, width and pattern never depend on
+the original address. Recovering decoy letters would reveal only nonsense.
+Patterns are generated once and remain stable after insertion. No original email
+is rendered or stored in the tile. If canvas rendering is unavailable or blocked,
+the tile displays plain hashes. CSS cells need no image URLs.
+The fixed 128 x 28 pixel tile may change the page layout.
 Redaction placeholders are not valid email addresses, so review form values and email
 links before using them. Reload the page to restore original content or change
 the style of content that is already masked.

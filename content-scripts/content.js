@@ -127,7 +127,7 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
         if (replacements.has(match[0])) continue;
         fragment.append(document.createTextNode(source.slice(offset, match.index)));
         getFakeEmail(match[0]);
-        fragment.append(MASKIFY_REDACTION.create());
+        fragment.append(MASKIFY_REDACTION.create(parent));
         offset = match.index + match[0].length;
       }
       if (offset > 0) {
