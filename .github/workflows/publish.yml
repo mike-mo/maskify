@@ -9,6 +9,16 @@ on:
         description: 'Existing stable GitHub release tag, v1.3.0+ (blank: latest stable)'
         type: string
         required: false
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Existing stable draft or published release tag'
+        type: string
+        required: true
+      expected_commit:
+        description: 'Optional exact merged commit required by preparation finalization'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -29,6 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ github.workflow_sha }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -40,6 +51,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: node scripts/release-assets.js resolve
+      - name: Require the finalization commit when supplied
+        env:
+          EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+          RESOLVED_COMMIT: ${{ steps.target.outputs.commit }}
+        run: |
+          node -e "const assert = require('node:assert/strict'); if (process.env.EXPECTED_COMMIT) assert.equal(process.env.RESOLVED_COMMIT, process.env.EXPECTED_COMMIT, 'Tag differs from the verified merged commit; refusing attachment');"
 
   verify:
     needs: resolve
@@ -56,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ needs.resolve.outputs.commit }}
+          ref: ${{ github.workflow_sha }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:

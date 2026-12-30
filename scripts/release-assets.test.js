@@ -221,7 +221,7 @@ test('only one workflow handles published releases, with reused checks and no st
   const ci = workflow('ci.yml');
   assert.match(publish, /name: 'GitHub release: Attach packages'/);
   assert.match(ci, /name: 'Check: Test and build packages'/);
-  assert.match(ci, /name: store-listings/);
+  assert.match(ci, /name: \$\{\{ inputs\.artifact_prefix \}\}store-listings/);
   assert.match(ci, /path: dist\/store-assets\//);
   assert.equal((ci.match(/if: hashFiles\('store-artwork\/approved\.json'\) != ''/g) || []).length, 2);
   for (const step of [

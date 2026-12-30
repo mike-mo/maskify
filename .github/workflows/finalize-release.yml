@@ -1,0 +1,114 @@
+name: Finalize release
+
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      preparation_pr:
+        description: 'Merged preparation PR number (safe recovery, not an arbitrary SHA)'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: maskify-release-finalization
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+       (github.event.pull_request.merged == true &&
+        github.event.pull_request.user.id == 41898282 &&
+        startsWith(github.event.pull_request.head.ref, 'release/prepare-v'))
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.target.outputs.commit }}
+      tag: ${{ steps.target.outputs.tag }}
+      pr: ${{ steps.target.outputs.pr }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Validate authoritative PR, owner approval and exact merged diff
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREPARATION_PR: ${{ github.event.pull_request.number || inputs.preparation_pr }}
+        run: node scripts/release-prepare.js validate
+
+  verify:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.validate.outputs.commit }}
+      tag: ${{ needs.validate.outputs.tag }}
+      artifact_prefix: preparation-
+
+  draft:
+    needs: [validate, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    outputs:
+      tag: ${{ steps.target.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Revalidate and create or resume immutable tag and matching draft
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREPARATION_PR: ${{ needs.validate.outputs.pr }}
+          CHECKED_SHA: ${{ needs.validate.outputs.commit }}
+        run: node scripts/release-prepare.js finalize
+
+  attach:
+    needs: [validate, draft]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      tag: ${{ needs.draft.outputs.tag }}
+      expected_commit: ${{ needs.validate.outputs.commit }}
+
+  summary:
+    needs: [validate, draft, attach]
+    if: always() && needs.validate.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report attachment separately from draft creation
+        env:
+          PR: ${{ needs.validate.outputs.pr }}
+          TAG: ${{ needs.validate.outputs.tag }}
+          COMMIT: ${{ needs.validate.outputs.commit }}
+          DRAFT_RESULT: ${{ needs.draft.result }}
+          ATTACH_RESULT: ${{ needs.attach.result }}
+        run: |
+          {
+            echo "## Release $TAG"
+            echo "Preparation PR: https://github.com/$GITHUB_REPOSITORY/pull/$PR"
+            echo "Exact merged commit: $COMMIT"
+            echo "Draft step: $DRAFT_RESULT. Verified attachment: $ATTACH_RESULT."
+            echo "Run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "If attachment succeeded, inspect the draft notes, checksums and provenance, then explicitly publish in Releases."
+            echo "Otherwise inspect failed jobs and run Finalize release on main with preparation PR $PR. Draft existence does not mean packages are ready. Never move tags or overwrite conflicting assets."
+            echo "No browser-store submission or automatic publication occurred."
+          } >> "$GITHUB_STEP_SUMMARY"
