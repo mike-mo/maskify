@@ -54,12 +54,20 @@ Open a web page, click the Maskify icon in the toolbar, then click **Mask Emails
 
 The popup has a few options for controlling how replacements look:
 
+- **Masking style**: use **Fake Names** (default), or **Redacted** for a fixed bar of 12 block characters that inherits the surrounding text color and does not reveal the original email length
 - **Domain**: choose a domain for the addresses, or leave it blank to use `example.com`
 - **Add number**: appends a random number to the name (e.g. `alice7`)
 - **Add random initial**: appends an underscore and a random letter (e.g. `alice_r`)
 - **Mark replacements with \*\*\***: adds `***` so you can recognize the maskified addresses
 
 The preview shows the address format as you change the options. Clicking **Mask Emails** masks addresses on the current page using that format and saves your preferences for next time.
+
+Redacted mode ignores the domain, number, initial and `***` options without
+discarding their saved values. The shortcut uses the saved style too. Both
+styles cover the same page locations and count different original addresses.
+Redaction bars are not valid email addresses, so review form values and email
+links before using them. Reload the page to restore original content or change
+the style of content that is already masked.
 
 The interface follows your browser language, using English or Spanish.
 

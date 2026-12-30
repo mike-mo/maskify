@@ -95,6 +95,7 @@ test('localized UI copy has matching keys, valid descriptions, and English HTML 
   for (const key of [
     'popupTitle', 'popupDescription', 'labelDomain', 'labelAddNumber', 'labelAddLastInitial',
     'labelShowAsterisk', 'labelPreview', 'buttonMask', 'donateLink',
+    'labelMaskingStyle', 'styleFakeNames', 'styleRedacted',
   ]) {
     const id = key === 'buttonMask' ? 'sendmessageid' : key;
     const match = html.match(new RegExp(`<([a-z][a-z0-9]*)\\b[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)</\\1>`));

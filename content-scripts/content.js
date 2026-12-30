@@ -30,6 +30,10 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
 
   function getFakeEmail(baseEmail) {
     if (!fakeEmails[baseEmail]) {
+      if (request.maskingStyle === 'redacted') {
+        fakeEmails[baseEmail] = '\u2588'.repeat(12);
+        return fakeEmails[baseEmail];
+      }
       const name = MASKIFY_NAMES[Math.floor(Math.random() * MASKIFY_NAMES.length)];
       const marker = showAsterisk ? '***' : '';
 

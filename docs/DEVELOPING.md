@@ -22,6 +22,12 @@ language. The script adds any enabled formatting options: a random number,
 an underscore and random initial, and the `***` marker. It uses your chosen
 domain or the `example.com` default.
 
+The saved `maskingStyle` defaults to `fakeNames`. With `redacted`, each original
+address becomes 12 U+2588 full-block characters in every supported location.
+Text inherits its existing color without inserting styled elements. Fixed
+length avoids revealing email length, but does not guarantee unchanged layout.
+Fake-name options stay saved and are disabled in the popup for this style.
+
 Repeated addresses share a replacement within that action. The mapping is not
 saved across pages or reloads. Already-maskified addresses are left unchanged
 on later activations, including those in the tab title.

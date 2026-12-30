@@ -5,12 +5,38 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const vm = require('node:vm');
 const { chromium } = require('playwright');
 const { startServer } = require('./server');
 
 const ROOT = path.resolve(__dirname, '..');
 const EXTENSION = process.env.MASKIFY_EXTENSION_PATH || ROOT;
 const ADDRESS = 'carla@team.example';
+
+test('keyboard command forwards the saved masking style and updates the action count', async () => {
+  for (const maskingStyle of ['fakeNames', 'redacted']) {
+    let command;
+    let sent;
+    let saved;
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'background.js'), 'utf8'), {
+      chrome: {
+        commands: { onCommand: { addListener: listener => { command = listener; } } },
+        tabs: {
+          query: async () => [{ id: 42 }],
+          sendMessage: async (id, settings) => { sent = { id, ...settings }; },
+        },
+        storage: { sync: {
+          get: async defaults => ({ ...defaults, maskingStyle, maskCount: 3 }),
+          set: settings => { saved = settings; },
+        } },
+      },
+    });
+    await command('mask-page');
+    assert.equal(sent.id, 42);
+    assert.equal(sent.maskingStyle, maskingStyle);
+    assert.equal(saved.maskCount, 4);
+  }
+});
 
 for (const locale of ['en', 'es']) {
   test(`tab-title masking (${locale})`, { timeout: 180_000 }, async t => {
@@ -74,10 +100,12 @@ for (const locale of ['en', 'es']) {
       const popup = await context.newPage();
       await popup.goto(`chrome-extension://${extensionId}/popup/popup.html`);
       await popup.waitForFunction(() => document.querySelector('#previewAddress').textContent.length > 0);
+      await popup.locator('#maskingStyle').selectOption('fakeNames');
       await popup.locator('#domainInput').fill(settings.domain ?? '');
       await popup.locator('#addNumber').setChecked(settings.addNumber ?? true);
       await popup.locator('#addLastInitial').setChecked(settings.addLastInitial ?? false);
       await popup.locator('#showAsterisk').setChecked(settings.showAsterisk ?? true);
+      await popup.locator('#maskingStyle').selectOption(settings.maskingStyle ?? 'fakeNames');
       // The popup sends its command to the active tab, not its own page.
       await page.bringToFront();
       const [toast] = await Promise.all([
@@ -170,6 +198,52 @@ for (const locale of ['en', 'es']) {
       assert.equal(await popup.locator('#addLastInitial').isChecked(), true);
       assert.equal(await popup.locator('#showAsterisk').isChecked(), false);
       assert.match(await popup.locator('#previewAddress').textContent(), /^[a-z]+_r@demo\.test$/);
+    });
+
+    await t.test('redacts every supported location with fixed-length inherited-color bars', async subtest => {
+      const bar = '\u2588'.repeat(12);
+      const other = 'longer.address@another.example';
+      const page = await fixture(subtest, `${ADDRESS} / ${other}`, `
+        <p id="address" style="color: rgb(120, 30, 60)">${ADDRESS} / ${other}</p>
+        <a id="link" href="mailto:${ADDRESS}">${ADDRESS}</a>
+        <input id="email" value="${ADDRESS}" placeholder="${other}">
+        <textarea id="notes" placeholder="${other}">Contact ${ADDRESS}.</textarea>
+      `);
+      const message = await mask(page, {
+        maskingStyle: 'redacted', domain: 'demo.test',
+        addNumber: false, addLastInitial: true, showAsterisk: false,
+      });
+      assert.equal(await page.title(), `${bar} / ${bar}`);
+      assert.equal(await page.locator('#address').textContent(), `${bar} / ${bar}`);
+      assert.equal(await page.locator('#address > *').count(), 0);
+      assert.equal(await page.locator('#address').evaluate(node => getComputedStyle(node).color), 'rgb(120, 30, 60)');
+      assert.equal(await page.locator('#link').textContent(), bar);
+      assert.equal(await page.locator('#link').getAttribute('href'), `mailto:${bar}`);
+      assert.equal(await page.locator('#email').inputValue(), bar);
+      assert.equal(await page.locator('#email').getAttribute('placeholder'), bar);
+      assert.equal(await page.locator('#notes').inputValue(), `Contact ${bar}.`);
+      assert.equal(await page.locator('#notes').getAttribute('placeholder'), bar);
+      assert(message.includes(messages.toastPlural.message.replace('$1', '2')));
+      const saved = await worker.evaluate(() => chrome.storage.sync.get(null));
+      assert.equal(saved.maskingStyle, 'redacted');
+      assert.equal(saved.domain, 'demo.test');
+      assert.equal(saved.addLastInitial, true);
+      assert.equal(saved.showAsterisk, false);
+      const popup = await context.newPage();
+      await popup.goto(`chrome-extension://${extensionId}/popup/popup.html`);
+      await popup.waitForFunction(() => document.querySelector('#maskingStyle').value === 'redacted');
+      assert.equal(await popup.locator('#previewAddress').textContent(), bar);
+      assert.equal(await popup.locator('#styleRedacted').textContent(), messages.styleRedacted.message);
+      for (const id of ['domainInput', 'addNumber', 'addLastInitial', 'showAsterisk']) {
+        assert(await popup.locator(`#${id}`).isDisabled());
+      }
+      await popup.locator('#maskingStyle').selectOption('fakeNames');
+      assert.equal(await popup.locator('#domainInput').isEnabled(), true);
+      assert.match(await popup.locator('#previewAddress').textContent(), /^[a-z]+_r@demo\.test$/);
+      await popup.close();
+      const repeated = await mask(page, { maskingStyle: 'redacted' });
+      assert.equal(await page.title(), `${bar} / ${bar}`);
+      assert(repeated.includes(messages.toastNoEmails.message));
     });
 
     await t.test('does not rewrite non-email, empty, or missing titles', async subtest => {
