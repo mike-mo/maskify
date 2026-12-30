@@ -11,6 +11,7 @@ const {
   operationPath, operationId, client, authCheck, checkHistory, historyPages, uploadIntent, upload,
 } = require('./edge-publish');
 const { buildAssets } = require('./release-assets');
+const { buildFirefox } = require('./firefox-package');
 const { buildChromium } = require('./extension-package');
 const { sourceHashes, buildStoreFiles } = require('./store-assets');
 const { isSha, isVersion, readRepositoryFile } = require('./store-publish');
@@ -29,28 +30,39 @@ function temp(t) {
   return directory;
 }
 
-function fixture(t) {
+function fixture(t, version = VERSION) {
   const root = temp(t);
+  const archive = unzipSync(buildFirefox(ROOT).get('maskify-firefox-source.zip'));
+  for (const [file, bytes] of Object.entries(archive)) {
+    const target = path.join(root, ...file.split('/'));
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, bytes);
+  }
   for (const file of [...Object.keys(sourceHashes(ROOT)), 'edge/product.json']) {
     const target = path.join(root, ...file.split('/'));
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(path.join(ROOT, ...file.split('/')), target);
   }
+  const file = path.join(root, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(file));
+  manifest.version = version;
+  fs.writeFileSync(file, JSON.stringify(manifest));
   return root;
 }
 
-test('Edge plan uses canonical shared Chromium bytes, copy, artwork and owner-confirmed product identity', () => {
-  const { plan, files } = createPlan(ROOT, COMMIT, VERSION);
+test('Edge plan uses canonical shared Chromium bytes, copy, artwork and owner-confirmed product identity', t => {
+  const root = fixture(t);
+  const { plan, files } = createPlan(root, COMMIT, VERSION);
   assert.equal(plan.product_id, PRODUCT);
   assert.equal(plan.extension_id, EXTENSION);
   assert.equal(plan.ready_for_authenticated_operations, true);
   assert.deepEqual(plan.supported_operations, ['plan', 'status', 'upload']);
-  assert(files.get('maskify.zip').equals(buildChromium(ROOT)));
+  assert(files.get('maskify.zip').equals(buildChromium(root)));
   const runtime = unzipSync(files.get('maskify.zip'));
   assert.equal(JSON.parse(Buffer.from(runtime['manifest.json'])).version, VERSION);
   assert.equal(runtime['edge/product.json'], undefined);
   const listing = unzipSync(files.get('maskify-edge-assets.zip'));
-  for (const [file, bytes] of buildStoreFiles(ROOT, 'edge')) {
+  for (const [file, bytes] of buildStoreFiles(root, 'edge')) {
     assert(Buffer.from(listing[file]).equals(bytes), file);
   }
   assert(files.get('reviewer-notes.txt').equals(Buffer.from(listing['reviewer-notes.txt'])));
@@ -58,6 +70,18 @@ test('Edge plan uses canonical shared Chromium bytes, copy, artwork and owner-co
     assert.equal(file.bytes, files.get(file.name).length);
     assert.match(file.sha256, /^[a-f0-9]{64}$/);
   }
+});
+
+test('isolated version-only fixtures package the requested version and reject mismatches', t => {
+  for (const version of ['1.3.1', '2.4.0']) {
+    const root = fixture(t, version);
+    const { plan, files } = createPlan(root, COMMIT, version);
+    assert.equal(plan.version, version);
+    const runtime = unzipSync(files.get('maskify.zip'));
+    assert.equal(JSON.parse(Buffer.from(runtime['manifest.json'])).version, version);
+    assert.throws(() => createPlan(root, COMMIT, VERSION), /manifest/);
+  }
+  assert.equal(createPlan(fixture(t), COMMIT, VERSION).plan.version, VERSION);
 });
 
 test('invalid versions, whitespace, mutable refs and public IDs in place of product GUIDs fail closed', t => {
@@ -69,9 +93,9 @@ test('invalid versions, whitespace, mutable refs and public IDs in place of prod
   assert.equal(compareVersions('1.2.9', '1.3.0'), -1);
   assert.equal(isSha(COMMIT + '\n'), false);
   assert.equal(isVersion(VERSION + '\n'), false);
-  assert.throws(() => createPlan(ROOT, 'main', VERSION), /immutable/);
-  assert.throws(() => createPlan(ROOT, COMMIT, '1.3.1'), /manifest/);
   const root = fixture(t);
+  assert.throws(() => createPlan(root, 'main', VERSION), /immutable/);
+  assert.throws(() => createPlan(root, COMMIT, '1.3.1'), /manifest/);
   const config = path.join(root, 'edge', 'product.json');
   fs.writeFileSync(config, JSON.stringify({ schema_version: 1, extension_id: EXTENSION, product_id: EXTENSION }));
   assert.throws(() => createPlan(root, COMMIT, VERSION), /Partner Center GUID/);
@@ -82,25 +106,27 @@ test('invalid versions, whitespace, mutable refs and public IDs in place of prod
 });
 
 test('offline plan validates the complete CI bundle and refuses tampered or extra artifacts', t => {
+  const root = fixture(t);
   const bundle = path.join(temp(t), 'release');
-  buildAssets(ROOT, bundle, `v${VERSION}`, COMMIT);
+  buildAssets(root, bundle, `v${VERSION}`, COMMIT);
   const output = path.join(temp(t), 'plan');
-  writePlan(ROOT, output, COMMIT, VERSION, bundle);
-  verifyPlan(ROOT, output, COMMIT, VERSION);
-  assert.throws(() => writePlan(ROOT, output, COMMIT, VERSION), /must be empty/);
-  assert.throws(() => verifyPlan(ROOT, output, 'b'.repeat(40), VERSION), /immutable source/);
+  writePlan(root, output, COMMIT, VERSION, bundle);
+  verifyPlan(root, output, COMMIT, VERSION);
+  assert.throws(() => writePlan(root, output, COMMIT, VERSION), /must be empty/);
+  assert.throws(() => verifyPlan(root, output, 'b'.repeat(40), VERSION), /immutable source/);
   fs.writeFileSync(path.join(output, 'extra.txt'), 'extra');
-  assert.throws(() => verifyPlan(ROOT, output, COMMIT, VERSION), /Unexpected or missing/);
+  assert.throws(() => verifyPlan(root, output, COMMIT, VERSION), /Unexpected or missing/);
   fs.unlinkSync(path.join(output, 'extra.txt'));
   fs.appendFileSync(path.join(output, 'maskify.zip'), 'tampered');
-  assert.throws(() => verifyPlan(ROOT, output, COMMIT, VERSION), /reviewed artifact differs/);
+  assert.throws(() => verifyPlan(root, output, COMMIT, VERSION), /reviewed artifact differs/);
   fs.appendFileSync(path.join(bundle, 'maskify.zip'), 'tampered');
-  assert.throws(() => writePlan(ROOT, temp(t), COMMIT, VERSION, bundle), /size mismatch/);
+  assert.throws(() => writePlan(root, temp(t), COMMIT, VERSION, bundle), /size mismatch/);
 });
 
 test('validly checksummed CI packages from another builder are still rejected', t => {
+  const root = fixture(t);
   const bundle = path.join(temp(t), 'release');
-  buildAssets(ROOT, bundle, `v${VERSION}`, COMMIT);
+  buildAssets(root, bundle, `v${VERSION}`, COMMIT);
   const { createHash } = require('node:crypto');
   const hash = data => createHash('sha256').update(data).digest('hex');
   const provenancePath = path.join(bundle, 'release-provenance.json');
@@ -113,11 +139,11 @@ test('validly checksummed CI packages from another builder are still rejected', 
   fs.writeFileSync(provenancePath, JSON.stringify(provenance, null, 2) + '\n');
   fs.writeFileSync(path.join(bundle, 'SHA256SUMS'), [...provenance.files.map(item => item.name), 'release-provenance.json']
     .map(name => `${hash(fs.readFileSync(path.join(bundle, name)))}  ${name}\n`).join(''));
-  assert.throws(() => writePlan(ROOT, temp(t), COMMIT, VERSION, bundle), /differs from CI-tested/);
+  assert.throws(() => writePlan(root, temp(t), COMMIT, VERSION, bundle), /differs from CI-tested/);
 });
 
-test('read-only credential test GETs an existing real operation and strips arbitrary server fields', async () => {
-  const { plan } = createPlan(ROOT, COMMIT, VERSION);
+test('read-only credential test GETs an existing real operation and strips arbitrary server fields', async t => {
+  const { plan } = createPlan(fixture(t), COMMIT, VERSION);
   const calls = [];
   const request = client({ apiKey: 'secret-key', clientId: 'client', fetchImpl: async (url, options) => {
     calls.push({ url, options });
@@ -136,8 +162,8 @@ test('read-only credential test GETs an existing real operation and strips arbit
   assert.equal(operationPath(plan, 'submission', OPERATION), `${productPath(plan)}/operations/${OPERATION}`);
 });
 
-test('HTTP failures, missing status, redirected requests and malformed JSON never become auth success or leak bodies', async () => {
-  const { plan } = createPlan(ROOT, COMMIT, VERSION);
+test('HTTP failures, missing status, redirected requests and malformed JSON never become auth success or leak bodies', async t => {
+  const { plan } = createPlan(fixture(t), COMMIT, VERSION);
   for (const status of [301, 401, 403, 404, 429, 500]) {
     const request = client({ apiKey: 'sensitive-key', clientId: 'client', fetchImpl: async () =>
       new Response('sensitive-key', { status }) });
@@ -167,8 +193,8 @@ test('only documented operation locations are accepted, never followed as arbitr
   }
 });
 
-test('upload requires exact product/version/source intent and an owner-verified older live version', () => {
-  const { plan } = createPlan(ROOT, COMMIT, VERSION);
+test('upload requires exact product/version/source intent and an owner-verified older live version', t => {
+  const { plan } = createPlan(fixture(t), COMMIT, VERSION);
   assert.equal(uploadIntent(plan, '1.2.0', confirmation(plan), '42').package_sha256,
     plan.files.find(file => file.name === 'maskify.zip').sha256);
   for (const version of ['1.3.0', '1.3.1', '2.0.0']) {
@@ -179,8 +205,8 @@ test('upload requires exact product/version/source intent and an owner-verified 
   }
 });
 
-test('complete run-history guard blocks repeated, rerun, older or conflicting versions regardless of prior outcome', () => {
-  const { plan } = createPlan(ROOT, COMMIT, VERSION);
+test('complete run-history guard blocks repeated, rerun, older or conflicting versions regardless of prior outcome', t => {
+  const { plan } = createPlan(fixture(t), COMMIT, VERSION);
   const current = { id: 42, event: 'workflow_dispatch', head_branch: 'main', display_title: `Edge upload ${VERSION} ${COMMIT}` };
   checkHistory(plan, '42', '1', [current]);
   checkHistory(plan, '42', '1', [current, { id: 20, display_title: `Edge upload 1.2.0 ${COMMIT}` }]);
@@ -206,8 +232,8 @@ test('pagination must include every unique workflow run with consistent counts',
   }
 });
 
-test('invalid historical dispatch versions cannot reserve versions or block later valid uploads', () => {
-  const { plan } = createPlan(ROOT, COMMIT, VERSION);
+test('invalid historical dispatch versions cannot reserve versions or block later valid uploads', t => {
+  const { plan } = createPlan(fixture(t), COMMIT, VERSION);
   const current = { id: 42, event: 'workflow_dispatch', head_branch: 'main', display_title: `Edge upload ${VERSION} ${COMMIT}` };
   const invalid = ['1.03.0', '01.3.0', '1.3.00', '65536.0.0', '1.65536.0', '1.3.65536',
     '999999999999999999999999.0.0', '1.3.0-beta', '1.3.0\n'];
@@ -227,8 +253,8 @@ test('shared source reader rejects path traversal instead of reading outside the
   assert.equal(JSON.parse(readRepositoryFile(ROOT, 'edge/product.json')).product_id, PRODUCT);
 });
 
-test('draft upload sends the reviewed ZIP once, journals before POST, polls GET only and never submits', async () => {
-  const verified = createPlan(ROOT, COMMIT, VERSION);
+test('draft upload sends the reviewed ZIP once, journals before POST, polls GET only and never submits', async t => {
+  const verified = createPlan(fixture(t), COMMIT, VERSION);
   const intent = uploadIntent(verified.plan, '1.2.0', confirmation(verified.plan), '42');
   const events = [];
   const calls = [];
@@ -249,8 +275,8 @@ test('draft upload sends the reviewed ZIP once, journals before POST, polls GET 
   await assert.rejects(() => request('POST', productPath(verified.plan), Buffer.from('notes')), /Unsupported/);
 });
 
-test('failed, pending and unknown upload outcomes never trigger a second POST', async () => {
-  const verified = createPlan(ROOT, COMMIT, VERSION);
+test('failed, pending and unknown upload outcomes never trigger a second POST', async t => {
+  const verified = createPlan(fixture(t), COMMIT, VERSION);
   const intent = uploadIntent(verified.plan, '1.2.0', confirmation(verified.plan), '42');
   for (const state of ['Failed', 'InProgress', 'transport']) {
     const events = [];

@@ -50,13 +50,13 @@ function fixture(t, version = '1.3.0') {
       }
     }
   });
+  const file = path.join(root, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(file));
+  manifest.version = version;
+  fs.writeFileSync(file, JSON.stringify(manifest));
   if (version !== '1.3.0') {
-    const file = path.join(root, 'manifest.json');
-    const manifest = JSON.parse(fs.readFileSync(file));
-    manifest.version = version;
-    fs.writeFileSync(file, JSON.stringify(manifest));
     const destination = path.join(root, 'amo', 'versions', version);
-    fs.mkdirSync(destination);
+    fs.mkdirSync(destination, { recursive: true });
     fs.writeFileSync(path.join(destination, 'release-notes.txt'), `Changes in ${version}.`);
     fs.writeFileSync(path.join(destination, 'reviewer-notes.txt'), `Reviewer instructions for ${version}.`);
   }
@@ -232,11 +232,14 @@ test('planning refuses CI artifacts from another commit or with mismatched sourc
 });
 
 test('new versions require their own notes and exact manifest version', t => {
-  const root = fixture(t, '1.3.1');
-  assert.equal(createPlan(root, COMMIT, '1.3.1').plan.version_payload.release_notes['en-US'], 'Changes in 1.3.1.');
-  assert.throws(() => createPlan(root, COMMIT, '1.3.0'), /differs from manifest/);
-  fs.unlinkSync(path.join(root, 'amo', 'versions', '1.3.1', 'reviewer-notes.txt'));
-  assert.throws(() => createPlan(root, COMMIT, '1.3.1'), /ENOENT/);
+  for (const version of ['1.3.1', '2.4.0']) {
+    const root = fixture(t, version);
+    assert.equal(createPlan(root, COMMIT, version).plan.version_payload.release_notes['en-US'], `Changes in ${version}.`);
+    assert.throws(() => createPlan(root, COMMIT, '1.3.0'), /differs from manifest/);
+    fs.unlinkSync(path.join(root, 'amo', 'versions', version, 'reviewer-notes.txt'));
+    assert.throws(() => createPlan(root, COMMIT, version), /ENOENT/);
+  }
+  assert.equal(createPlan(fixture(t), COMMIT, '1.3.0').plan.version, '1.3.0');
 });
 
 test('unsupported fields, missing translations and changed existing images cannot be silently skipped', t => {
