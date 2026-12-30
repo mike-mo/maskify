@@ -167,9 +167,14 @@ for (const locale of ['en', 'es']) {
       selection.addRange(range);
       return selection.toString();
     `), bar);
-    const tileWidth = await driver.executeScript(
-      'return document.querySelector("#address maskify-redaction").getBoundingClientRect().width;');
-    assert(tileWidth > 0 && tileWidth % 4 === 0);
+    const tile = await driver.executeScript(`
+      const node = document.querySelector("#address maskify-redaction");
+      const cell = Math.max(2, Math.round(parseFloat(getComputedStyle(node.parentElement).fontSize) / 4));
+      return { width: node.getBoundingClientRect().width, cell,
+        renderedCell: parseFloat(getComputedStyle(node).backgroundSize.split(",")[0].split(" ")[1]) };
+    `);
+    assert(tile.width > 0 && tile.width % tile.cell === 0);
+    assert.equal(tile.renderedCell, tile.cell);
     assert.equal(await driver.findElement(By.id('link')).getDomAttribute('href'), `mailto:${bar}`);
     assert.equal(await driver.findElement(By.id('email')).getAttribute('value'), bar);
     assert.equal(await driver.findElement(By.id('notes')).getAttribute('value'), bar);

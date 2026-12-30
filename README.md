@@ -73,8 +73,10 @@ Mosaics contain only `########`, which you can select and copy as ASCII text.
 Inputs, textareas, tab titles, link destinations, editable text and other
 markup that cannot safely host tiles use plain `########` instead. High-contrast
 mode also displays the placeholder text.
-Each tile pixelates independently generated nonsense letters into coarse 4-pixel
-cells on a transparent background. Lettering matches the surrounding font family,
+Each tile pixelates independently generated nonsense letters into coarse cells
+on a transparent background. Cells scale with the font (4 pixels at 16px text,
+with a 2-pixel minimum), so display text stays coarse too.
+Lettering matches the surrounding font family,
 size, weight, style and text color, including color opacity. Tile dimensions follow
 that font, not the original address or its length. Recovering decoy letters would
 reveal only nonsense.

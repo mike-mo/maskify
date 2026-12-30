@@ -32,7 +32,9 @@ Web Crypto generates exactly 12 nonsense characters without any address input.
 Ephemeral canvases render that decoy using the original parent's computed font
 family, size, weight and style. Bounds come from a fixed alphabet's glyph metrics,
 not the address or random decoy, with padding and an adjacent-text-aligned baseline.
-Downsampling retains coarse 4-pixel cells and the approved variant C contrast.
+Downsampling uses cells rounded to one quarter of the font size, at least 2px,
+with the approved variant C contrast. Normal 16px text keeps 4px cells; large
+display text increases cell size rather than revealing finer dummy glyph details.
 Hard-stop CSS rows upscale those cells without interpolation or image URLs
 that a page's Content Security Policy could block. Transparent cells keep a
 text-like silhouette. CSS color-mix combines the parent's exact computed text

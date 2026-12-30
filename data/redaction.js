@@ -22,6 +22,7 @@ const MASKIFY_REDACTION = (() => {
     if (!sourceContext || !coarseContext) return null;
 
     const font = `${context.fontStyle} ${context.fontWeight} ${context.fontSize} ${context.fontFamily}`;
+    const cell = Math.max(2, Math.round(parseFloat(context.fontSize) / 4));
     sourceContext.font = font;
     const metrics = sourceContext.measureText(alphabet);
     const ascent = Math.ceil(Math.max(metrics.fontBoundingBoxAscent || 0, metrics.actualBoundingBoxAscent));
@@ -29,15 +30,16 @@ const MASKIFY_REDACTION = (() => {
     const glyphs = Array.from(alphabet, character => sourceContext.measureText(character));
     const advance = Math.max(...glyphs.map(glyph =>
       Math.max(glyph.width, glyph.actualBoundingBoxLeft + glyph.actualBoundingBoxRight)));
-    const left = Math.ceil(Math.max(0, ...glyphs.map(glyph => glyph.actualBoundingBoxLeft))) + 8;
+    const padding = cell * 2;
+    const left = Math.ceil(Math.max(0, ...glyphs.map(glyph => glyph.actualBoundingBoxLeft))) + padding;
     // Bounds depend on the font and a fixed alphabet, never the source or random decoy.
-    const width = Math.ceil((advance * random.length + left + 8) / 4) * 4;
-    const height = Math.ceil((ascent + descent + 16) / 4) * 4;
-    const baseline = ascent + 8;
+    const width = Math.ceil((advance * random.length + left + padding) / cell) * cell;
+    const height = Math.ceil((ascent + descent + padding * 2) / cell) * cell;
+    const baseline = ascent + padding;
     source.width = width * 4;
     source.height = height * 4;
-    coarse.width = width / 4;
-    coarse.height = height / 4;
+    coarse.width = width / cell;
+    coarse.height = height / cell;
     sourceContext.scale(4, 4);
     sourceContext.font = font;
     sourceContext.fillStyle = '#000';
@@ -53,11 +55,11 @@ const MASKIFY_REDACTION = (() => {
       for (let x = 0; x < coarse.width; x++) {
         const alpha = Math.min(255, Math.round(pixels[(y * coarse.width + x) * 4 + 3] * 1.8 / 64) * 64) / 255;
         if (alpha > 0) visible = true;
-        cells.push(`color-mix(in srgb, ${context.color} ${alpha * 100}%, transparent) ${x * 4}px ${(x + 1) * 4}px`);
+        cells.push(`color-mix(in srgb, ${context.color} ${alpha * 100}%, transparent) ${x * cell}px ${(x + 1) * cell}px`);
       }
       rows.push(`linear-gradient(90deg, ${cells.join(', ')})`);
     }
-    return visible ? { image: rows.join(', '), width, height, baseline } : null;
+    return visible ? { image: rows.join(', '), width, height, baseline, cell } : null;
   }
 
   function create(contextElement) {
@@ -94,8 +96,9 @@ const MASKIFY_REDACTION = (() => {
         styles.height = `${pattern.height}px`;
         styles['vertical-align'] = `${pattern.baseline - pattern.height}px`;
         styles.overflow = 'hidden';
-        styles['background-size'] = `${pattern.width}px 4px`;
-        styles['background-position'] = Array.from({ length: pattern.height / 4 }, (_, row) => `0 ${row * 4}px`).join(', ');
+        styles['background-size'] = `${pattern.width}px ${pattern.cell}px`;
+        styles['background-position'] = Array.from({ length: pattern.height / pattern.cell }, (_, row) =>
+          `0 ${row * pattern.cell}px`).join(', ');
         styles['background-image'] = pattern.image;
       } else {
         console.warn('Maskify: canvas rendering is unavailable; using the ASCII redaction placeholder.');

@@ -373,6 +373,7 @@ for (const locale of ['en', 'es']) {
         width: node.getBoundingClientRect().width,
         height: node.getBoundingClientRect().height,
         hostColor: getComputedStyle(node.parentElement).color,
+        cell: Math.max(2, Math.round(parseFloat(getComputedStyle(node.parentElement).fontSize) / 4)),
         background: getComputedStyle(node).backgroundImage,
         attributes: [...node.attributes].map(attribute => attribute.name),
         selected: (() => {
@@ -390,16 +391,17 @@ for (const locale of ['en', 'es']) {
       for (const mosaic of mosaics) {
         assert.equal(mosaic.text, bar);
         assert.equal(mosaic.selected, bar);
-        assert(mosaic.width > 0 && mosaic.width % 4 === 0);
-        assert(mosaic.height > 0 && mosaic.height % 4 === 0);
-        assert.equal(mosaic.background.match(/linear-gradient/g).length, mosaic.height / 4);
+        assert(mosaic.width > 0 && mosaic.width % mosaic.cell === 0);
+        assert(mosaic.height > 0 && mosaic.height % mosaic.cell === 0);
+        assert.equal(mosaic.background.match(/linear-gradient/g).length, mosaic.height / mosaic.cell);
         assert.deepEqual(mosaic.attributes, ['style']);
       }
       assert.equal(new Set(mosaics.map(mosaic => mosaic.background)).size, mosaics.length);
       const patterns = [];
       for (const tile of await page.locator('maskify-redaction').all()) {
         const png = await tile.screenshot({ scale: 'css' });
-        patterns.push(await page.evaluate(async base64 => {
+        const cell = mosaics[patterns.length].cell;
+        patterns.push(await page.evaluate(async ({ base64, cell }) => {
           const image = new Image();
           image.src = `data:image/png;base64,${base64}`;
           await image.decode();
@@ -414,19 +416,20 @@ for (const locale of ['en', 'es']) {
             for (let x = 0; x < image.width; x++) {
               const offset = (y * image.width + x) * 4;
               if (pixels[offset + 3] !== 255) throw new Error('Screenshot must have an opaque page background');
-              if (x % 4 === 2 && y % 4 === 2) {
+              const center = Math.floor(cell / 2);
+              if (x % cell === center && y % cell === center) {
                 const interior = ((y - 1) * image.width + x - 1) * 4;
                 for (let channel = 0; channel < 3; channel++) {
                   if (Math.abs(pixels[offset + channel] - pixels[interior + channel]) > 1) {
-                    throw new Error('Pixels must form flat 4px tiles');
+                    throw new Error('Pixels must form flat font-relative tiles');
                   }
                 }
                 cells.push([...pixels.slice(offset, offset + 3)]);
               }
             }
           }
-          return { cells, columns: Math.ceil((image.width - 2) / 4) };
-        }, png.toString('base64')));
+          return { cells, columns: Math.ceil((image.width - Math.floor(cell / 2)) / cell) };
+        }, { base64: png.toString('base64'), cell }));
       }
       for (const [index, { cells, columns }] of patterns.entries()) {
         const color = mosaics[index].hostColor.match(/\d+/g).map(Number);
@@ -480,6 +483,9 @@ for (const locale of ['en', 'es']) {
         { font: 'italic 700 24px Georgia', color: [180, 40, 60, 1], background: [255, 255, 255], opacity: 1 },
         { font: "normal 400 14px 'Courier New'", color: [65, 205, 125, 1], background: [18, 26, 31], opacity: 1 },
         { font: 'italic 900 48px Georgia', color: [60, 120, 16, 0.7], background: [230, 245, 220], opacity: 0.6 },
+        { font: 'normal 400 16px Arial', color: [0, 120, 212, 1], background: [255, 255, 255], opacity: 1 },
+        { font: 'normal 400 64px Arial', color: [0, 120, 212, 1], background: [255, 255, 255], opacity: 1 },
+        { font: 'normal 700 8px Arial', color: [0, 120, 212, 1], background: [255, 255, 255], opacity: 1 },
       ];
       const page = await fixture(subtest, 'Host styling', cases.map((item, index) => `
         <div id="host-${index}" style="font:${item.font};color:rgba(${item.color.join(',')});background:rgb(${item.background.join(',')});opacity:${item.opacity};white-space:nowrap">
@@ -489,6 +495,7 @@ for (const locale of ['en', 'es']) {
       await mask(page, { maskingStyle: 'redacted' });
       const patterns = [];
       const sizes = [];
+      const cells = [];
       for (const [index, item] of cases.entries()) {
         const host = page.locator(`#host-${index}`);
         const tile = host.locator('.short maskify-redaction');
@@ -512,6 +519,8 @@ for (const locale of ['en', 'es']) {
             baseline: box.bottom + parseFloat(style.verticalAlign),
             markerBaseline: node.querySelector('.baseline').getBoundingClientRect().bottom,
             background: style.backgroundColor, pattern: style.backgroundImage, selected,
+            cell: parseFloat(style.backgroundSize.split(',')[0].split(' ')[1]),
+            positions: style.backgroundPosition,
           };
         });
         assert.deepEqual(state.font, state.parentFont);
@@ -520,11 +529,17 @@ for (const locale of ['en', 'es']) {
         assert.equal(state.width, state.otherWidth, 'Original lengths cannot affect dimensions');
         assert.equal(state.height, state.otherHeight);
         assert(Math.abs(state.baseline - state.markerBaseline) <= 1, 'Decoy baseline must match adjacent text');
-        assert(state.width % 4 === 0 && state.height % 4 === 0);
+        const cell = Math.max(2, Math.round(parseFloat(state.parentFont[1]) / 4));
+        assert.equal(state.cell, cell);
+        assert(state.width % cell === 0 && state.height % cell === 0);
+        assert.equal(state.pattern.match(/linear-gradient/g).length, state.height / cell);
+        const positions = state.positions.split(',').map(position => position.trim());
+        assert(positions.every((position, row) => position === `0px ${row * cell}px`));
+        cells.push(cell);
         patterns.push(state.pattern);
         sizes.push(state.height);
         const png = await tile.screenshot({ scale: 'css' });
-        const rendered = await page.evaluate(async ({ base64, item }) => {
+        const rendered = await page.evaluate(async ({ base64, item, cell }) => {
           const image = new Image();
           image.src = `data:image/png;base64,${base64}`;
           await image.decode();
@@ -536,9 +551,17 @@ for (const locale of ['en', 'es']) {
           const pixels = context.getImageData(0, 0, image.width, image.height).data;
           const background = item.background.map(channel => channel * item.opacity + 255 * (1 - item.opacity));
           const cells = [];
-          for (let y = 2; y < image.height; y += 4) {
-            for (let x = 2; x < image.width; x += 4) {
+          const center = Math.floor(cell / 2);
+          let flat = true;
+          for (let y = center; y < image.height; y += cell) {
+            for (let x = center; x < image.width; x += cell) {
               const offset = (y * image.width + x) * 4;
+              if (item.opacity === 1) {
+                const adjacent = ((y - 1) * image.width + x - 1) * 4;
+                for (let channel = 0; channel < 3; channel++) {
+                  if (Math.abs(pixels[offset + channel] - pixels[adjacent + channel]) > 2) flat = false;
+                }
+              }
               cells.push([...pixels.slice(offset, offset + 3)]);
             }
           }
@@ -558,21 +581,29 @@ for (const locale of ['en', 'es']) {
                 return Math.abs(channel - (foreground * item.opacity + 255 * (1 - item.opacity))) <= 2;
               }));
           };
-          const columns = Math.ceil((image.width - 2) / 4);
+          const columns = Math.ceil((image.width - center) / cell);
           return {
             valid: cells.every(valid),
             invalid: cells.filter(pixel => !valid(pixel)).slice(0, 4),
             visible: cells.filter(pixel => !clear(pixel)).length,
+            flat,
             clearEdges: cells.every((pixel, index) =>
               index < columns || index >= cells.length - columns || index % columns === 0 ||
               index % columns === columns - 1 ? clear(pixel) : true),
           };
-        }, { base64: png.toString('base64'), item });
+        }, { base64: png.toString('base64'), item, cell });
         assert(rendered.valid, `Host ${index}: actual pixels must preserve exact color/alpha: ${JSON.stringify(rendered.invalid)}`);
         assert(rendered.visible > 3, 'Small and large fonts must render visible synthetic strokes');
         assert(rendered.clearEdges, `Host ${index}: padding must prevent clipping on every edge`);
+        assert(rendered.flat, `Host ${index}: screenshot pixels must retain coarse font-relative cells`);
       }
       assert(sizes[0] < sizes[1] && sizes[1] < sizes[3], 'Geometry must follow font size rather than a fixed tile');
+      assert.equal(cells[0], 3);
+      assert.equal(cells[4], 4);
+      assert.equal(cells[5], 16);
+      assert.equal(cells[6], 2);
+      assert(Math.abs(sizes[5] / cells[5] - sizes[4] / cells[4]) <= 2,
+        'Larger text must not gain fine vertical glyph detail');
       await mask(page, { maskingStyle: 'redacted' });
       assert.deepEqual(await page.locator('.short maskify-redaction').evaluateAll(nodes =>
         nodes.map(node => getComputedStyle(node).backgroundImage)), patterns);
