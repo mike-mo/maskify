@@ -72,7 +72,9 @@ styles cover the same page locations and count different original addresses.
 Mosaics contain only `########`, which you can select and copy as ASCII text.
 Inputs, textareas, tab titles, link destinations, editable text and other
 markup that cannot safely host tiles use plain `########` instead. High-contrast
-mode also displays the placeholder text. The pattern is decorative, not real
+mode also displays the placeholder text.
+Each tile has its own randomized grayscale clusters, generated once and
+unrelated to the address. The pattern is decorative, not real
 pixelation of an email. No original email is stored in the tile.
 The fixed 128 x 24 pixel tile may change the page layout.
 Redaction placeholders are not valid email addresses, so review form values and email

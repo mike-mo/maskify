@@ -391,9 +391,51 @@ for (const locale of ['en', 'es']) {
         assert.equal(mosaic.selected, bar);
         assert.equal(mosaic.width, 128);
         assert.equal(mosaic.height, 24);
-        assert.equal(mosaic.background, mosaics[0].background);
+        assert.equal(mosaic.background.match(/linear-gradient/g).length, 6);
         assert.deepEqual(mosaic.attributes, ['style']);
       }
+      assert.equal(new Set(mosaics.map(mosaic => mosaic.background)).size, mosaics.length);
+      const patterns = [];
+      for (const tile of await page.locator('maskify-redaction').all()) {
+        const png = await tile.screenshot({ scale: 'css' });
+        patterns.push(await page.evaluate(async base64 => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${base64}`;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = image.width;
+          canvas.height = image.height;
+          const context = canvas.getContext('2d');
+          context.drawImage(image, 0, 0);
+          const pixels = context.getImageData(0, 0, 128, 24).data;
+          const cells = [];
+          for (let y = 0; y < 24; y++) {
+            for (let x = 0; x < 128; x++) {
+              const offset = (y * 128 + x) * 4;
+              if (pixels[offset] !== pixels[offset + 1] || pixels[offset] !== pixels[offset + 2] ||
+                  pixels[offset + 3] !== 255) throw new Error('Pattern must be opaque grayscale');
+              if (x % 4 === 2 && y % 4 === 2) {
+                const interior = ((y - 1) * 128 + x - 1) * 4;
+                if (pixels[offset] !== pixels[interior]) throw new Error('Pixels must form flat 4px tiles');
+                cells.push(pixels[offset]);
+              }
+            }
+          }
+          return cells;
+        }, png.toString('base64')));
+      }
+      for (const cells of patterns) {
+        assert(new Set(cells).size > 20, 'Pattern must have varied tile shades');
+        assert(Math.max(...cells) - Math.min(...cells) > 40, 'Pattern needs visible grayscale variation');
+        for (const period of [1, 2, 4, 8, 16]) {
+          assert(cells.some((shade, index) => index % 32 >= period && shade !== cells[index - period]),
+            `Pattern must not repeat every ${period} columns`);
+        }
+      }
+      await page.locator('maskify-redaction').first().hover();
+      await page.evaluate(() => { document.body.style.padding = '7px'; });
+      assert.deepEqual(await page.locator('maskify-redaction').evaluateAll(nodes =>
+        nodes.map(node => getComputedStyle(node).backgroundImage)), mosaics.map(mosaic => mosaic.background));
       assert.equal(await page.locator('body').evaluate(node => node.innerHTML.includes('carla@') || node.innerHTML.includes('longer.address@')), false);
       const saved = await worker.evaluate(() => chrome.storage.sync.get(null));
       assert.equal(saved.maskingStyle, 'redacted');
@@ -416,6 +458,8 @@ for (const locale of ['en', 'es']) {
       const repeated = await mask(page, { maskingStyle: 'redacted' });
       assert.equal(await page.title(), `${bar} / ${bar}`);
       assert.equal(await page.locator('maskify-redaction').count(), 3);
+      assert.deepEqual(await page.locator('maskify-redaction').evaluateAll(nodes =>
+        nodes.map(node => getComputedStyle(node).backgroundImage)), mosaics.map(mosaic => mosaic.background));
       assert(repeated.includes(messages.toastNoEmails.message));
     });
 
@@ -430,6 +474,10 @@ for (const locale of ['en', 'es']) {
         <svg><text id="svg">${ADDRESS}</text></svg>
       `);
       await page.evaluate(() => {
+        const policy = document.createElement('meta');
+        policy.httpEquiv = 'Content-Security-Policy';
+        policy.content = "img-src 'none'";
+        document.head.append(policy);
         window.clicks = 0;
         document.getElementById('link').addEventListener('click', event => {
           event.preventDefault();
@@ -451,6 +499,7 @@ for (const locale of ['en', 'es']) {
       const tile = page.locator('#nested maskify-redaction');
       assert.equal(await tile.evaluate(node => getComputedStyle(node).display), 'inline-block');
       assert.equal(await tile.evaluate(node => getComputedStyle(node).color), 'rgba(0, 0, 0, 0)');
+      assert.match(await tile.evaluate(node => getComputedStyle(node).backgroundImage), /^linear-gradient/);
       assert.equal((await tile.boundingBox()).width, 128);
       await page.emulateMedia({ forcedColors: 'active' });
       await page.evaluate(() => {

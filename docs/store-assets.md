@@ -9,7 +9,7 @@ Maskify replaces email addresses on the current page with made-up ones for scree
 Open Maskify and click **Mask Emails**, or press **Alt+Shift+M**. It replaces addresses in page text, the current tab's title, email links, and form fields. Repeated addresses get the same replacement during that action.
 
 Features:
-- Choose **Fake Names** (default) or **Redacted**, a fixed-size synthetic pixel mosaic that copies as ASCII `########`. Fields and tab titles use plain hashes. The pattern does not encode the original email or its length. Fake-name formatting options stay saved when redaction is selected.
+- Choose **Fake Names** (default) or **Redacted**, a fixed-size synthetic pixel mosaic that copies as ASCII `########`. Each mosaic has its own randomized grayscale clusters. Fields and tab titles use plain hashes. The pattern does not encode the original email or its length. Fake-name formatting options stay saved when redaction is selected.
 - 🌐 Choose a domain for the maskified addresses, or keep the `example.com` default.
 - ⚙️ Add a random number, a random initial, or the `***` marker. A preview shows the format as you change the options.
 - 💾 Click **Mask Emails** to apply your chosen format and save your preferences for next time.
@@ -27,7 +27,7 @@ Maskify cambia las direcciones de correo de la página por otras inventadas para
 Abre Maskify y pulsa **Enmascarar correos**, o usa **Alt+Shift+M**. Sustituye direcciones en el texto, el título de la pestaña actual, los enlaces de correo y los campos de formulario. La misma dirección recibe el mismo reemplazo durante esa acción.
 
 Funciones:
-- Elige **Nombres ficticios** (predeterminado) o **Censurado**, un mosaico de píxeles sintético de tamaño fijo que se copia como `########`. Los campos y el título de la pestaña usan estos caracteres sin decoración. El patrón no representa el correo original ni su longitud. Los ajustes de los nombres se conservan al elegir la censura.
+- Elige **Nombres ficticios** (predeterminado) o **Censurado**, un mosaico de píxeles sintético de tamaño fijo que se copia como `########`. Cada mosaico tiene sus propios grupos aleatorios en escala de grises. Los campos y el título de la pestaña usan estos caracteres sin decoración. El patrón no representa el correo original ni su longitud. Los ajustes de los nombres se conservan al elegir la censura.
 - 🌐 Elige un dominio para las direcciones sustituidas o conserva el predeterminado `example.com`.
 - ⚙️ Agrega un número aleatorio, una inicial aleatoria o el marcador `***`. La vista previa muestra el formato mientras cambias las opciones.
 - 💾 Pulsa **Enmascarar correos** para aplicar el formato elegido y guardar tus preferencias para la próxima vez.

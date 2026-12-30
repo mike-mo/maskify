@@ -24,10 +24,14 @@ domain or the `example.com` default.
 
 The saved `maskingStyle` defaults to `fakeNames`. With `redacted`, each original
 address becomes the ASCII placeholder `########`. Rich HTML text uses an inline
-`maskify-redaction` element with an independent fixed 128 x 24 CSS mosaic;
+`maskify-redaction` element with an independent fixed 128 x 24 pixel mosaic;
 plain fields, editable content, foreign namespaces, link destinations and titles
 use hashes only. The shared `data/redaction.js` helper also renders the popup
 preview. Tiles contain no original email, data attributes or accessible labels.
+Web Crypto supplies fresh cluster positions, grayscale shades and cell variation
+without any input from the address. Six hard-stop CSS rows form flat 4 x 4 cells,
+without image URLs that a page's Content Security Policy could block. Each
+inserted pattern stays stable on hover and reflow.
 Selection naturally returns hashes without intercepting clipboard events.
 Inline important styles isolate normal host rules; forced-colors mode uses
 visible placeholder text. Deliberately hostile page CSS can still interfere.
