@@ -7,7 +7,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 const { COMPOSED, selectAssets } = require('./release-screenshots');
-const { normalizeChromiumLangTag, pngDimensions } = require('./screenshot');
+const { normalizeChromiumLangTag, pngDimensions, captureSourceImages } = require('./screenshot');
+const { chromium } = require('playwright');
 const { compositionHtml, demoHtml, stylesDemoHtml } = require('./templates');
 const copy = require('./copy');
 const { startServer } = require('./server');
@@ -129,6 +130,32 @@ test('capture fixtures reset deterministic samples without entering the shipped 
   }
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json')));
   assert(!JSON.stringify(manifest).includes('capture-fixture'));
+});
+
+test('actual masking-panel captures keep rounded corners transparent', async () => {
+  const images = await captureSourceImages('en');
+  const browser = await chromium.launch({ channel: 'chromium', headless: true });
+  try {
+    const page = await browser.newPage();
+    for (const mode of ['realistic', 'marked', 'pixelated']) {
+      const alpha = await page.evaluate(async data => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        return [[0, 0], [image.width - 1, 0], [0, image.height - 1],
+          [image.width - 1, image.height - 1], [image.width / 2, image.height / 2]]
+          .map(([x, y]) => context.getImageData(x, y, 1, 1).data[3]);
+      }, images[mode].toString('base64'));
+      assert.deepEqual(alpha, [0, 0, 0, 0, 255], `${mode}: transparent corners, opaque card interior`);
+    }
+  } finally {
+    await browser.close();
+  }
 });
 
 test('localized UI copy has matching keys, valid descriptions, and English HTML fallbacks', () => {

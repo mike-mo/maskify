@@ -125,6 +125,12 @@ Routine releases need no AI agent or local version/tag commands. Merge reviewed
 features, approved artwork and copy into main first. Preparation does not collect
 unmerged feature branches or regenerate artwork.
 
+Before running Prepare release, merge the target version's AMO notes under
+`amo/versions/VERSION/release-notes.txt` and `reviewer-notes.txt`, alongside the
+reviewed features and artwork. Notes for 1.4.0 are prepared here while the manifest
+remains at 1.3.0. Prepare release changes only the manifest version in its own PR;
+it does not add notes or other source files.
+
 ### Owner setup
 
 In **Settings > Actions > General > Workflow permissions**, enable **Allow

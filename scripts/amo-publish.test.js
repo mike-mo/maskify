@@ -63,7 +63,7 @@ function fixture(t, version = '1.3.0') {
   const manifest = JSON.parse(fs.readFileSync(file));
   manifest.version = version;
   fs.writeFileSync(file, JSON.stringify(manifest));
-  if (version !== '1.3.0') {
+  if (!fs.existsSync(path.join(root, 'amo', 'versions', version))) {
     const destination = path.join(root, 'amo', 'versions', version);
     fs.mkdirSync(destination, { recursive: true });
     fs.writeFileSync(path.join(destination, 'release-notes.txt'), `Changes in ${version}.`);
@@ -259,6 +259,13 @@ test('new versions require their own notes and exact manifest version', t => {
   assert.equal(createPlan(fixture(t), COMMIT, '1.3.0').plan.version, '1.3.0');
 });
 
+test('the prepared 1.4.0 release uses its real user and reviewer notes', t => {
+  const { plan } = createPlan(fixture(t, '1.4.0'), COMMIT, '1.4.0');
+  const notes = name => fs.readFileSync(path.join(ROOT, 'amo', 'versions', '1.4.0', name), 'utf8')
+    .replace(/\r\n/g, '\n').trim();
+  assert.equal(plan.version_payload.release_notes['en-US'], notes('release-notes.txt'));
+  assert.equal(plan.version_payload.approval_notes, notes('reviewer-notes.txt'));
+});
 test('unsupported fields, missing translations and changed existing images cannot be silently skipped', t => {
   const root = fixture(t);
   editListing(root, listing => { listing.unsupported_setting = true; });

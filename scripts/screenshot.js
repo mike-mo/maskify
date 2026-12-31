@@ -77,7 +77,7 @@ async function captureElement(page, selector) {
   const element = page.locator(selector);
   await element.scrollIntoViewIfNeeded();
   await assertNoOverflow(element);
-  return element.screenshot({ animations: 'disabled' });
+  return element.screenshot({ animations: 'disabled', omitBackground: selector === '#style-panel' });
 }
 
 async function assertCompositionSpacing(page) {
