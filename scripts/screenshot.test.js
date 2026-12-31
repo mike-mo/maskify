@@ -7,7 +7,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
 const { COMPOSED, selectAssets } = require('./release-screenshots');
-const { normalizeChromiumLangTag, pngDimensions, captureSourceImages } = require('./screenshot');
+const { normalizeChromiumLangTag, pngDimensions, captureSourceImages,
+  configurePopup, waitForSavedSettings } = require('./screenshot');
 const { chromium } = require('playwright');
 const { compositionHtml, demoHtml, stylesDemoHtml } = require('./templates');
 const copy = require('./copy');
@@ -153,6 +154,49 @@ test('actual masking-panel captures keep rounded corners transparent', async () 
       }, images[mode].toString('base64'));
       assert.deepEqual(alpha, [0, 0, 0, 0, 255], `${mode}: transparent corners, opaque card interior`);
     }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('popup capture checks actual controls and rejects a wrong control before masking', async () => {
+  const browser = await chromium.launch({ channel: 'chromium', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<select id="maskingStyle"><option value="fakeNames">Names</option>
+      <option value="redacted">Redacted</option></select><input id="domainInput">
+      <input type="checkbox" id="addNumber"><input type="checkbox" id="addLastInitial">
+      <input type="checkbox" id="showAsterisk">`);
+    await page.evaluate(() => {
+      window.chrome = { storage: { sync: { get: async () => ({}) } } };
+    });
+    await configurePopup(page);
+    await configurePopup(page, { style: 'redacted', number: false, marker: false });
+    await page.evaluate(() => document.querySelector('#maskingStyle').addEventListener('change', () => {
+      document.querySelector('#addNumber').checked = false;
+    }));
+    await assert.rejects(configurePopup(page), /Popup controls must match/);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('post-click persistence checks await reads, poll false values and reject missing saves', async () => {
+  const browser = await chromium.launch({ channel: 'chromium', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.evaluate(() => {
+      window.reads = 0;
+      window.chrome = { storage: { sync: { get: async () => {
+        window.reads++;
+        await new Promise(resolve => setTimeout(resolve, 10));
+        return { maskingStyle: window.reads >= 3 ? 'redacted' : 'fakeNames' };
+      } } } };
+    });
+    await waitForSavedSettings(page, { maskingStyle: 'redacted' });
+    assert.equal(await page.evaluate(() => window.reads), 3);
+    await assert.rejects(waitForSavedSettings(page, { maskingStyle: 'missing' }, 100),
+      /Popup settings were not saved/);
   } finally {
     await browser.close();
   }

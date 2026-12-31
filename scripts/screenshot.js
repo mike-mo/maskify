@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright');
 const copy = require('./copy');
 const { demoHtml, stylesDemoHtml, compositionHtml } = require('./templates');
@@ -120,14 +121,28 @@ async function configurePopup(popup, { style = 'fakeNames', number = true, marke
   await popup.locator('#addLastInitial').setChecked(false);
   await popup.locator('#showAsterisk').setChecked(marker);
   await popup.locator('#maskingStyle').selectOption(style);
-  await popup.waitForFunction(async expected => {
-    const saved = await chrome.storage.sync.get(null);
-    return saved.maskingStyle === expected.style && saved.domain === 'example.com' &&
-      saved.addNumber === expected.number && saved.addLastInitial === false && saved.showAsterisk === expected.marker;
-  }, { style, number, marker });
+  assert.deepEqual(await popup.evaluate(() => ({
+    maskingStyle: document.querySelector('#maskingStyle').value,
+    domain: document.querySelector('#domainInput').value,
+    addNumber: document.querySelector('#addNumber').checked,
+    addLastInitial: document.querySelector('#addLastInitial').checked,
+    showAsterisk: document.querySelector('#showAsterisk').checked,
+  })), { maskingStyle: style, domain: 'example.com', addNumber: number,
+    addLastInitial: false, showAsterisk: marker }, 'Popup controls must match the requested capture settings');
 }
 
-async function captureSources(context, extensionId, lang, origin) {
+async function waitForSavedSettings(worker, expected, timeout = 10000) {
+  const deadline = Date.now() + timeout;
+  let saved;
+  do {
+    saved = await worker.evaluate(() => chrome.storage.sync.get(null));
+    if (Object.entries(expected).every(([key, value]) => saved[key] === value)) return;
+    await delay(50);
+  } while (Date.now() < deadline);
+  assert.fail(`Popup settings were not saved after masking: ${JSON.stringify({ expected, saved })}`);
+}
+
+async function captureSources(context, extensionId, lang, origin, worker) {
   const page = await context.newPage();
   await page.goto(`${origin}/demo/${lang}`);
   await waitForAssets(page, true);
@@ -140,6 +155,8 @@ async function captureSources(context, extensionId, lang, origin) {
   await page.bringToFront();
   // The actual popup queries the active tab. Keep the fixture active when clicking its button.
   await popup.locator('#sendmessageid').click();
+  await waitForSavedSettings(worker, { maskingStyle: 'fakeNames', domain: 'example.com',
+    addNumber: true, addLastInitial: false, showAsterisk: true });
   await page.waitForFunction(() => [...document.querySelectorAll('.directory-email')].every(node => node.textContent.includes('***@example.com')));
   await page.waitForSelector('#maskify-toast', { state: 'detached' });
   if (!popup.isClosed()) await popup.close();
@@ -195,6 +212,7 @@ async function captureSources(context, extensionId, lang, origin) {
   await redactedControls.locator('#maskingStyle').selectOption('redacted');
   await redacted.bringToFront();
   await redactedControls.locator('#sendmessageid').evaluate(button => button.click());
+  await waitForSavedSettings(worker, { maskingStyle: 'redacted' });
   await redacted.waitForFunction(() => [...document.querySelectorAll('.directory-email')]
     .every(node => node.textContent === '########'));
   await redacted.waitForSelector('#maskify-toast', { state: 'detached' });
@@ -210,6 +228,9 @@ async function captureSources(context, extensionId, lang, origin) {
       number: mode !== 'realistic', marker: mode !== 'realistic' });
     await sample.bringToFront();
     await settings.locator('#sendmessageid').evaluate(button => button.click());
+    await waitForSavedSettings(worker, { maskingStyle: mode === 'pixelated' ? 'redacted' : 'fakeNames',
+      domain: 'example.com', addNumber: mode !== 'realistic', addLastInitial: false,
+      showAsterisk: mode !== 'realistic' });
     await sample.waitForFunction(() => [...document.querySelectorAll('.style-email')]
       .every(node => !node.textContent.includes('team.example')));
     await sample.waitForSelector('#maskify-toast', { state: 'detached' });
@@ -284,7 +305,7 @@ async function withLocaleCapture(lang, origin, deviceScaleFactor, consume) {
     const extensionId = new URL(worker.url()).host;
     assert.match(worker.url(), /^chrome-extension:\/\//, 'Expected the extension service worker');
     assert.equal((await worker.evaluate(() => chrome.i18n.getUILanguage())).split('-')[0], lang, 'Browser extension language mismatch');
-    const images = await captureSources(context, extensionId, lang, origin);
+    const images = await captureSources(context, extensionId, lang, origin, worker);
     const result = await consume(context, images);
     assert.deepEqual(errors, [], 'Browser errors during capture');
     return result;
@@ -365,4 +386,5 @@ if (require.main === module) {
   });
 }
 
-module.exports = { normalizeChromiumLangTag, pngDimensions, captureSourceImages };
+module.exports = { normalizeChromiumLangTag, pngDimensions, captureSourceImages,
+  configurePopup, waitForSavedSettings };
