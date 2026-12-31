@@ -32,9 +32,11 @@ Web Crypto generates 10 nonsense characters without any address input. A fixed
 four-character local part, three-character domain and three-character suffix
 separated by one `@` and one dot form the approved 12-character email-shaped decoy.
 Ephemeral canvases render that decoy using the original parent's computed font
-family, size, weight and style. Bounds come from a fixed alphabet's glyph metrics
-(including `@` and dot), not the address or random decoy, with padding and an
-adjacent-text-aligned baseline.
+family, size, weight and style. Vertical metrics come from a fixed alphabet;
+horizontal bounds use only the generated decoy's advance and ink, including italic
+overhang. After downsampling, unused columns are trimmed to one clear cell on
+each side. No original address or its length enters measurement. The baseline
+stays aligned with adjacent text.
 Downsampling uses cells rounded to one quarter of the font size, at least 2px,
 with the approved variant C contrast. Normal 16px text keeps 4px cells; large
 display text increases cell size rather than revealing finer dummy glyph details.
@@ -55,8 +57,8 @@ decoy without changing the font. Native caret advances follow that span, but sel
 height and hash shapes remain browser/font-dependent rather than matching pixel cells.
 Inline important styles isolate normal host rules; forced-colors mode uses
 visible placeholder text. Deliberately hostile page CSS can still interfere.
-Dimensions are fixed for a given font, independent of email length, but can change
-layout. Font and color are captured at insertion; later theme/font changes are
+Widths follow the independent decoy rather than a fixed per-font reservation;
+they remain unrelated to email length but can change layout. Font and color are captured at insertion; later theme/font changes are
 not tracked. Unrenderable tiny fonts also get the logged ASCII fallback.
 Fake-name options stay saved and are disabled in the popup for this style.
 

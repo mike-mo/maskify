@@ -30,18 +30,16 @@ const MASKIFY_REDACTION = (() => {
     const textWidth = sourceContext.measureText(text).width;
     const ascent = Math.ceil(Math.max(metrics.fontBoundingBoxAscent || 0, metrics.actualBoundingBoxAscent));
     const descent = Math.ceil(Math.max(metrics.fontBoundingBoxDescent || 0, metrics.actualBoundingBoxDescent));
-    const glyphs = Array.from(glyphAlphabet, character => sourceContext.measureText(character));
-    const advance = Math.max(...glyphs.map(glyph =>
-      Math.max(glyph.width, glyph.actualBoundingBoxLeft + glyph.actualBoundingBoxRight)));
+    const decoyMetrics = sourceContext.measureText(decoy);
     const padding = cell * 2;
-    const left = Math.ceil(Math.max(0, ...glyphs.map(glyph => glyph.actualBoundingBoxLeft))) + padding;
-    // Bounds depend on the font and a fixed alphabet, never the source or random decoy.
-    const width = Math.ceil((advance * decoy.length + left + padding) / cell) * cell;
+    const left = Math.ceil(Math.max(0, decoyMetrics.actualBoundingBoxLeft)) + padding;
+    const sourceWidth = Math.ceil((left + Math.max(decoyMetrics.width,
+      decoyMetrics.actualBoundingBoxRight) + padding) / cell) * cell;
     const height = Math.ceil((ascent + descent + padding * 2) / cell) * cell;
     const baseline = ascent + padding;
-    source.width = width * 4;
+    source.width = sourceWidth * 4;
     source.height = height * 4;
-    coarse.width = width / cell;
+    coarse.width = sourceWidth / cell;
     coarse.height = height / cell;
     sourceContext.scale(4, 4);
     sourceContext.font = font;
@@ -51,29 +49,38 @@ const MASKIFY_REDACTION = (() => {
     coarseContext.imageSmoothingQuality = 'high';
     coarseContext.drawImage(source, 0, 0, coarse.width, coarse.height);
     const pixels = coarseContext.getImageData(0, 0, coarse.width, coarse.height).data;
-    const rows = [];
-    let visible = false;
-    let inkLeft = width;
+    const coverage = (x, y) => Math.min(255,
+      Math.round(pixels[(y * coarse.width + x) * 4 + 3] * 1.8 / 64) * 64) / 255;
+    let inkLeft = sourceWidth;
     let inkRight = 0;
     for (let y = 0; y < coarse.height; y++) {
-      const cells = [];
       for (let x = 0; x < coarse.width; x++) {
-        const alpha = Math.min(255, Math.round(pixels[(y * coarse.width + x) * 4 + 3] * 1.8 / 64) * 64) / 255;
-        if (alpha > 0) {
-          visible = true;
+        if (coverage(x, y) > 0) {
           inkLeft = Math.min(inkLeft, x * cell);
           inkRight = Math.max(inkRight, (x + 1) * cell);
         }
-        cells.push(`color-mix(in srgb, ${context.color} ${alpha * 100}%, transparent) ${x * cell}px ${(x + 1) * cell}px`);
+      }
+    }
+    if (inkRight === 0) return null;
+    // Trim only independent decoy pixels, retaining a clear cell on both sides.
+    const firstColumn = inkLeft / cell - 1;
+    const width = inkRight - inkLeft + cell * 2;
+    const rows = [];
+    for (let y = 0; y < coarse.height; y++) {
+      const cells = [];
+      for (let column = 0; column < width / cell; column++) {
+        const x = firstColumn + column;
+        const alpha = x >= 0 && x < coarse.width ? coverage(x, y) : 0;
+        cells.push(`color-mix(in srgb, ${context.color} ${alpha * 100}%, transparent) ${column * cell}px ${(column + 1) * cell}px`);
       }
       rows.push(`linear-gradient(90deg, ${cells.join(', ')})`);
     }
-    return visible ? {
+    return {
       image: rows.join(', '), width, height, baseline, cell,
-      lineHeight: ascent + descent, paddingTop: padding, inkLeft,
+      lineHeight: ascent + descent, paddingTop: padding, inkLeft: cell,
       // CSS tracking contributes to all eight native caret advances.
       letterSpacing: (inkRight - inkLeft - textWidth) / text.length,
-    } : null;
+    };
   }
 
   function create(contextElement) {

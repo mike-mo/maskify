@@ -490,6 +490,66 @@ for (const locale of ['en', 'es']) {
       assert(repeated.includes(messages.toastNoEmails.message));
     });
 
+    await t.test('keeps bounded ink gaps in sentences, line starts and right-aligned cells', async subtest => {
+      const fonts = ['normal 400 10px Arial', 'normal 400 32px Arial',
+        "normal 400 10px 'Courier New'", "normal 700 48px 'Courier New'",
+        'italic 700 10px Georgia', 'italic 700 48px Georgia'];
+      const page = await fixture(subtest, 'Inline redaction geometry', fonts.map((font, index) => `
+        <section style="font:${font};color:rgb(0,103,175);background:white">
+          <p>Contact <span class="gap-tile">${index}@team.example</span><b class="next"> now.</b></p>
+          <p><span class="gap-tile">much.longer.${index}@team.example</span><b class="next"> next.</b></p>
+          <table style="width:100%;table-layout:fixed"><tr><td style="text-align:right"><span class="gap-tile">right.${index}@team.example</span><b class="next"> end.</b></td></tr></table>
+          <table style="width:100%;table-layout:fixed"><tr><td style="text-align:right"><span class="gap-tile">last.${index}@team.example</span></td></tr></table>
+        </section>`).join(''));
+      await mask(page, { maskingStyle: 'redacted' });
+      const tiles = page.locator('.gap-tile maskify-redaction');
+      assert.equal(await tiles.count(), fonts.length * 4);
+      for (const tile of await tiles.elementHandles()) {
+        const geometry = await tile.evaluate(node => {
+          const box = node.getBoundingClientRect();
+          const host = node.parentElement;
+          const next = host.nextElementSibling?.getBoundingClientRect();
+          const line = host.parentElement;
+          const lineStyle = getComputedStyle(line);
+          const style = getComputedStyle(node);
+          return { width: box.width, cell: parseFloat(style.backgroundSize.split(',')[0].split(' ')[1]),
+            following: next ? next.left - box.right : null,
+            alignment: next ? line.tagName === 'P' && line.firstChild === host ? box.left - line.getBoundingClientRect().left : 0
+              : line.getBoundingClientRect().right - parseFloat(lineStyle.paddingRight) - box.right,
+            text: node.textContent };
+        });
+        const png = await tile.screenshot({ scale: 'css' });
+        const ink = await page.evaluate(async base64 => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${base64}`;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = image.width; canvas.height = image.height;
+          const context = canvas.getContext('2d');
+          context.drawImage(image, 0, 0);
+          const pixels = context.getImageData(0, 0, image.width, image.height).data;
+          let left = image.width, right = -1;
+          for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width; x++) {
+            const offset = (y * image.width + x) * 4;
+            if (pixels[offset] < 245 || pixels[offset + 1] < 245 || pixels[offset + 2] < 245) {
+              left = Math.min(left, x); right = Math.max(right, x);
+            }
+          }
+          return { left, rightGap: image.width - right - 1, visible: right >= left };
+        }, png.toString('base64'));
+        assert(ink.visible);
+        assert(ink.left <= geometry.cell + 1, 'Leading ink gap must be at most one coarse cell');
+        assert(ink.rightGap <= geometry.cell + 1, 'Trailing ink gap must be at most one coarse cell');
+        if (geometry.following !== null) {
+          assert(Math.abs(geometry.following) <= 1, 'Following inline text must start at the tile boundary');
+        }
+        assert(Math.abs(geometry.alignment) <= 1,
+          `Line-start and right-aligned tiles must meet the content edge: ${JSON.stringify(geometry)}`);
+        assert.equal(geometry.text, '########');
+        assert.equal(geometry.width % geometry.cell, 0);
+      }
+    });
+
     await t.test('matches host styling and aligns native hash selection with synthetic pixels', async subtest => {
       const cases = [
         { font: 'normal 400 10px Arial', color: [15, 100, 170, 0.55], background: [245, 230, 202], opacity: 1 },
@@ -564,7 +624,7 @@ for (const locale of ['en', 'es']) {
         assert.deepEqual(state.font, state.parentFont);
         assert.equal(state.background, 'rgba(0, 0, 0, 0)');
         assert.equal(state.selected, '########');
-        assert.equal(state.width, state.otherWidth, 'Original lengths cannot affect dimensions');
+        assert(state.otherWidth > 0, 'Each independent decoy must have visible dimensions');
         assert.equal(state.height, state.otherHeight);
         assert(Math.abs(state.baseline - state.markerBaseline) <= 1, 'Decoy baseline must match adjacent text');
         assert(Math.abs(state.nativeBaseline - state.markerBaseline) <= 1, 'Native hashes must share the decoy and surrounding text baseline');
@@ -682,6 +742,28 @@ for (const locale of ['en', 'es']) {
       const helper = fs.readFileSync(path.join(ROOT, 'data', 'redaction.js'), 'utf8');
       const results = await page.evaluate(source => {
         const create = new Function(`${source}; return MASKIFY_REDACTION.create;`)();
+        const originalRandom = crypto.getRandomValues;
+        const sizing = [];
+        try {
+          for (const [index, address] of ['a@team.example', 'very.long.original.address@another.example',
+            'a@team.example'].entries()) {
+            crypto.getRandomValues = array => {
+              array.fill(index === 2 ? 'abcdefghjkmnpqrstuvwxyz23456789'.indexOf('w') : 0);
+              return array;
+            };
+            const host = document.createElement('p');
+            host.style.font = '16px Arial';
+            host.textContent = address;
+            document.body.append(host);
+            host.replaceChildren(create(host));
+            const tile = host.firstChild;
+            sizing.push({ width: tile.getBoundingClientRect().width,
+              pattern: getComputedStyle(tile).backgroundImage, text: tile.textContent });
+            host.remove();
+          }
+        } finally {
+          crypto.getRandomValues = originalRandom;
+        }
         const originalDraw = CanvasRenderingContext2D.prototype.fillText;
         const originalMeasure = CanvasRenderingContext2D.prototype.measureText;
         const originalRead = CanvasRenderingContext2D.prototype.getImageData;
@@ -720,16 +802,21 @@ for (const locale of ['en', 'es']) {
           HTMLCanvasElement.prototype.getContext = originalContext;
         }
         const host = getComputedStyle(document.body);
-        return { drawn, measured, fallback, font: `${host.fontStyle} ${host.fontWeight} ${host.fontSize} ${host.fontFamily}` };
+        return { drawn, measured, fallback, sizing, font: `${host.fontStyle} ${host.fontWeight} ${host.fontSize} ${host.fontFamily}` };
       }, helper);
+      assert.deepEqual(results.sizing[0], results.sizing[1],
+        'The same independent decoy must have identical geometry regardless of original address length');
+      assert(results.sizing[2].width > results.sizing[0].width,
+        'A wider independent decoy must use its own width, not a fixed alphabet-wide reservation');
       assert.equal(results.drawn.length, 2);
       for (const draw of results.drawn) {
         assert.equal(draw.text.length, 12);
         assert.match(draw.text, /^[a-z2-9]{4}@[a-z2-9]{3}\.[a-z2-9]{3}$/);
       }
       assert(results.measured.length > 0);
-      assert(results.measured.every(text => text.length === 1 || text === 'abcdefghjkmnpqrstuvwxyz23456789@.' || text === '########'),
-        'Canvas layout may measure only the fixed alphabet and ASCII placeholder, never addresses or decoy strings');
+      assert(results.measured.every(text => text === 'abcdefghjkmnpqrstuvwxyz23456789@.' ||
+        text === '########' || results.drawn.some(draw => draw.text === text)),
+        'Canvas layout may measure only fixed metrics, ASCII hashes and independently generated decoys');
       const normalizedFont = await page.evaluate(font => {
         const context = document.createElement('canvas').getContext('2d');
         context.font = font;
