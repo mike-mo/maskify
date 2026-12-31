@@ -254,6 +254,19 @@ for (const locale of ['en', 'es']) {
         .match(/[a-z]+\d+\*\*\*@example\.com/);
       assert(address, 'The first scenario must contain a masked address');
       assert.equal(await page.title(), before.replace('support@acme.com', address[0]));
+      await page.reload();
+      await page.keyboard.press('b');
+      assert(await page.locator('.maskify-hl').count() > 0);
+      await mask(page, { maskingStyle: 'redacted' });
+      const tiles = await page.locator('maskify-redaction').elementHandles();
+      assert(tiles.length > 0, 'Redacted mode must create tiles inside the demo highlights');
+      const hashes = await page.locator('maskify-redaction').allTextContents();
+      assert(hashes.every(text => text === '########'));
+      await page.keyboard.press('b');
+      assert.equal(await page.locator('.maskify-hl').count(), 0);
+      assert.equal(await page.locator('maskify-redaction').count(), tiles.length);
+      assert.deepEqual(await page.locator('maskify-redaction').allTextContents(), hashes);
+      for (const tile of tiles) assert(await tile.evaluate(node => node.isConnected));
       assert.deepEqual(errors, []);
     });
 

@@ -236,4 +236,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { SIZES, filename, galleryHtml, assetInventory, verifyExports, render };
+module.exports = { SIZES, filename, assetInventory, verifyExports, render };

@@ -282,6 +282,6 @@ if (require.main === module) main().catch(error => {
 });
 
 module.exports = {
-  API, EXTENSION, MANUAL, compareVersions, createPlan, writePlan, verifyPlan, productPath,
+  API, EXTENSION, compareVersions, createPlan, writePlan, verifyPlan, productPath,
   operationPath, operationId, client, authCheck, checkHistory, historyPages, uploadIntent, upload,
 };

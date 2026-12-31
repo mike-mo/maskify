@@ -276,4 +276,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { versionParts, bumpManifest, prepare, validateMerged, finalize, approved };
+module.exports = { versionParts, bumpManifest, prepare, validateMerged, finalize };

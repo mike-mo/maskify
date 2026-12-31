@@ -98,4 +98,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { firefoxFiles, buildFirefox, writeFirefox };
+module.exports = { buildFirefox, writeFirefox };

@@ -317,7 +317,7 @@ Thanks</textarea></p>
     function clearOverlay() {
       badge.style.display = 'none';
       document.querySelectorAll('.maskify-hl').forEach(span => {
-        span.replaceWith(document.createTextNode(span.textContent));
+        span.replaceWith(...span.childNodes);
       });
       overlayActive = false;
     }

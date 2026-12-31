@@ -93,7 +93,7 @@ function imageSpecs(root = ROOT) {
       width: store.iconSize, height: store.iconSize, required: true },
     ...(store.id === 'firefox' ? [] : [
       { store: store.id, file: 'promo-small-440x280.png', kind: 'promo', label: 'Small promotional tile',
-        width: 440, height: 280, required: store.id === 'chrome' },
+        width: 440, height: 280, required: false },
       { store: store.id, file: 'promo-marquee-1400x560.png', kind: 'promo', label: 'Marquee promotional tile',
         width: 1400, height: 560, required: false },
     ]),
@@ -514,8 +514,8 @@ if (require.main === module) {
 }
 
 module.exports = {
-  STORES, LANGS, TEXT_FILES, imageSpecs, section, plainText, pngInfo, validateImage,
-  validateChromePadding, copyFiles, makeArchive, check, previewRoutes,
-  policyText, listingPaths, artworkFile, artworkSources, sourceHashes, verifyArtwork, writeArtworkApproval,
+  STORES, imageSpecs, section, plainText, validateImage,
+  validateChromePadding, makeArchive, check, previewRoutes,
+  policyText, listingPaths, artworkFile, sourceHashes, verifyArtwork,
   buildStoreFiles, buildStoreAssets, writeStoreAssets,
 };

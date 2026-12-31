@@ -222,7 +222,7 @@ The shared footer reads "For screen sharing and recordings." / "Para compartir
 o grabar la pantalla." The reminder remains "Review the page before sharing." /
 "Revisa la página antes de compartirla."
 
-The complete localized captions and supporting copy live in `scripts\copy.js`.
+The complete localized captions and supporting copy live in `scripts\copy.json`.
 The popup's original strings come from `_locales`, not from a redrawn interface.
 The Maskify icon is used in the extension and marketing headers: a solid blue
 envelope with a dark circular asterisk seal. Its transparent artwork is shown
@@ -258,7 +258,8 @@ Do not edit the generated files directly.
 Edge uses a 300 x 300 logo, the approved 1280 x 800 screenshots for each
 language, and optional 440 x 280 and 1400 x 560 promotional graphics.
 Chrome uses a 128 x 128 icon with transparent clear space, the same localized
-screenshots, a required 440 x 280 tile, and an optional 1400 x 560 marquee.
+screenshots, an optional but recommended 440 x 280 tile, and an optional
+1400 x 560 marquee. Extensions without a small tile are shown after those with one.
 Chrome's promotional tiles cannot be localized. Both stores therefore use a
 language-neutral icon-and-wordmark composition on the seal's navy background.
 

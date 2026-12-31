@@ -135,7 +135,7 @@ test('each store has its exact required graphics and localized or shared screens
     const promos = assets.filter(spec => spec.kind === 'promo');
     assert.equal(promos.length, store.id === 'firefox' ? 0 : 2);
     for (const promo of promos) {
-      assert.equal(promo.required, store.id === 'chrome' && promo.width === 440);
+      assert.equal(promo.required, false);
       assert.equal(promo.locale, undefined);
     }
   }

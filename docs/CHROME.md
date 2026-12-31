@@ -77,9 +77,8 @@ is performed by these commands.
    Spanish descriptions and screenshots. Each locale has three approved
    1280 x 800 PNGs. Use `icon-128.png` for the listing icon. Supply the included
    440 x 280 promotional tile and, optionally, the 1400 x 560 marquee.
-   Google's current image guide calls promotional images optional, despite the
-   generated listing guide's statement that the small tile is required. Supplying
-   the existing tile satisfies either case; no artwork regeneration is needed.
+   Both promotional images are optional. The small tile is recommended because
+   extensions without one are shown after those that have one.
 4. Choose an appropriate current dashboard category (for example Productivity)
    and language, support/homepage URLs, visibility, distribution, and pricing
    consistent with the repository's custom [license](../LICENSE). Do not label

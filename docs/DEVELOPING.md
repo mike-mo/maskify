@@ -162,7 +162,7 @@ dimensions, clipping and separation between composition blocks. Tests also
 cover release asset selection, including older tags that produce `popup.png`
 and `testpage.png`. Modern releases package the approved localized set without
 recapturing images. English images are also attached for optional release-note
-use; see [the release procedure](RELEASING.md#create-and-package-the-official-release).
+use; see [the release procedure](RELEASING.md#create-and-package-the-official-release-manually).
 
 ## Brand assets
 

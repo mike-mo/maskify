@@ -55,7 +55,8 @@ inside a 96 x 96 safe area with at least 16 pixels of transparent padding.
 Use this image for \`icons/maskify128x128.png\` in a Chrome-specific extension
 package as well; this asset pack does not modify the existing Edge package.
 
-The 440 x 280 small promotional tile is required. The 1400 x 560 marquee is
+The 440 x 280 small promotional tile is optional but recommended: extensions
+without one are shown after those that have one. The 1400 x 560 marquee is
 optional, but needed for marquee placement. These tiles cannot be localized,
 so they contain only the Maskify icon and wordmark.
 Upload the three English and three Spanish screenshots in their respective
@@ -134,4 +135,4 @@ ${(store.id === 'firefox' ? ['shared'] : ['en', 'es']).map(lang => `<h3>${lang =
 </main></body></html>`;
 }
 
-module.exports = { sceneHtml, promoHtml, iconHtml, amoHtml, uploadGuide, galleryHtml };
+module.exports = { promoHtml, iconHtml, amoHtml, uploadGuide, galleryHtml };

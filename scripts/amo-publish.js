@@ -516,7 +516,7 @@ if (require.main === module) main().catch(error => {
 });
 
 module.exports = {
-  ADDON, API, createPlan, writePlan, verifyPlan, verifySources, jwt, client, imageAvailable,
+  ADDON, createPlan, writePlan, verifyPlan, verifySources, jwt, client, imageAvailable,
   authCheck, preflight, applyPlan, resolveCommit,
   verifyCheckout,
 };
