@@ -34,6 +34,7 @@ function amoHtml(frame, images) {
 <svg class="flow-arrow" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 8v46m-18-18 18 18 18-18"/></svg>
 <div class="source masked">${image('after')}</div>`,
     coverage: ['summary', 'link', 'fields'].map(name => `<div class="source">${image(name)}</div>`).join(''),
+    styles: ['realistic', 'marked', 'pixelated'].map(name => `<div class="source">${image(name)}</div>`).join(''),
     controls: `<div class="source">${image('popup')}</div>`,
   };
   if (!contents[frame]) throw new Error(`Unknown AMO frame: ${frame}`);
@@ -48,21 +49,22 @@ function uploadGuide(store) {
     edge: `Upload \`icon-300.png\` as the extension logo for English and Spanish.
 The 440 x 280 and 1400 x 560 promotional images are optional. They contain only
 the Maskify icon and wordmark, so the same images work in both languages.
-Replace existing screenshots with the three files in each language folder.
+Replace existing screenshots with the four files in each language folder.
 `,
     chrome: `Upload \`icon-128.png\` as the store icon. Its painted artwork is centered
 inside a 96 x 96 safe area with at least 16 pixels of transparent padding.
 Use this image for \`icons/maskify128x128.png\` in a Chrome-specific extension
 package as well; this asset pack does not modify the existing Edge package.
 
-The 440 x 280 small promotional tile is required. The 1400 x 560 marquee is
+The 440 x 280 small promotional tile is optional but recommended: extensions
+without one are shown after those that have one. The 1400 x 560 marquee is
 optional, but needed for marquee placement. These tiles cannot be localized,
 so they contain only the Maskify icon and wordmark.
-Upload the three English and three Spanish screenshots in their respective
-localized screenshot sections, not as six global screenshots.
+Upload the four English and four Spanish screenshots in their respective
+localized screenshot sections, not as eight global screenshots.
 `,
     firefox: `Upload \`icon-128.png\` as the custom icon. AMO creates the smaller display
-sizes from it. Upload the three files in \`screenshots/\` as the single shared
+sizes from it. Upload the four files in \`screenshots/\` as the single shared
 gallery, in filename order. AMO does not provide separate galleries by language;
 use \`en/captions.json\` and \`es/captions.json\` for localized captions.
 
@@ -134,4 +136,4 @@ ${(store.id === 'firefox' ? ['shared'] : ['en', 'es']).map(lang => `<h3>${lang =
 </main></body></html>`;
 }
 
-module.exports = { sceneHtml, promoHtml, iconHtml, amoHtml, uploadGuide, galleryHtml };
+module.exports = { promoHtml, iconHtml, amoHtml, uploadGuide, galleryHtml };

@@ -2,6 +2,9 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('popupTitle').textContent        = chrome.i18n.getMessage('popupTitle');
   document.getElementById('popupDescription').textContent  = chrome.i18n.getMessage('popupDescription');
   document.getElementById('labelDomain').textContent       = chrome.i18n.getMessage('labelDomain');
+  for (const id of ['labelMaskingStyle', 'styleFakeNames', 'styleRedacted']) {
+    document.getElementById(id).textContent = chrome.i18n.getMessage(id);
+  }
   document.getElementById('labelAddNumber').innerHTML      = chrome.i18n.getMessage('labelAddNumber');
   document.getElementById('labelAddLastInitial').innerHTML = chrome.i18n.getMessage('labelAddLastInitial');
   document.getElementById('labelShowAsterisk').textContent = chrome.i18n.getMessage('labelShowAsterisk');
@@ -14,11 +17,20 @@ document.addEventListener('DOMContentLoaded', function () {
   const addLastInitialInput = document.getElementById('addLastInitial');
   const showAsteriskInput = document.getElementById('showAsterisk');
   const previewAddress = document.getElementById('previewAddress');
+  const maskingStyleInput = document.getElementById('maskingStyle');
 
   function updatePreview() {
+    const redacted = maskingStyleInput.value === 'redacted';
+    for (const input of [domainInput, addNumberInput, addLastInitialInput, showAsteriskInput]) {
+      input.disabled = redacted;
+    }
     const raw = domainInput.value.trim();
-    const invalid = !!raw && !isValidDomain(raw);
+    const invalid = !redacted && !!raw && !isValidDomain(raw);
     domainInput.classList.toggle('invalid', invalid);
+    if (redacted) {
+      previewAddress.replaceChildren(MASKIFY_REDACTION.create(previewAddress));
+      return;
+    }
     const domain = raw && !invalid ? raw.toLowerCase() : 'example.com';
     const marker = showAsteriskInput.checked ? '***' : '';
     let localPart = chrome.i18n.getMessage('previewName');
@@ -31,14 +43,16 @@ document.addEventListener('DOMContentLoaded', function () {
   addNumberInput.addEventListener('change', updatePreview);
   addLastInitialInput.addEventListener('change', updatePreview);
   showAsteriskInput.addEventListener('change', updatePreview);
+  maskingStyleInput.addEventListener('change', updatePreview);
 
   let maskCount = 0;
 
-  chrome.storage.sync.get({ domain: '', addNumber: true, addLastInitial: false, showAsterisk: true, maskCount: 0 }, function (data) {
+  chrome.storage.sync.get({ domain: '', addNumber: true, addLastInitial: false, showAsterisk: true, maskingStyle: 'fakeNames', maskCount: 0 }, function (data) {
     domainInput.value = data.domain;
     addNumberInput.checked = data.addNumber;
     addLastInitialInput.checked = data.addLastInitial;
     showAsteriskInput.checked = data.showAsterisk;
+    maskingStyleInput.value = data.maskingStyle === 'redacted' ? 'redacted' : 'fakeNames';
     maskCount = data.maskCount;
     if (maskCount >= 2) document.getElementById('donateLink').classList.add('visible');
     updatePreview();
@@ -53,11 +67,12 @@ document.addEventListener('DOMContentLoaded', function () {
       const addNumber = addNumberInput.checked;
       const addLastInitial = addLastInitialInput.checked;
       const showAsterisk = showAsteriskInput.checked;
+      const maskingStyle = maskingStyleInput.value;
 
       chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
-        chrome.tabs.sendMessage(tabs[0].id, { domain, addNumber, addLastInitial, showAsterisk }, function () {
+        chrome.tabs.sendMessage(tabs[0].id, { domain, addNumber, addLastInitial, showAsterisk, maskingStyle }, function () {
           const newCount = !chrome.runtime.lastError ? maskCount + 1 : maskCount;
-          chrome.storage.sync.set({ domain: storedDomain, addNumber, addLastInitial, showAsterisk, maskCount: newCount });
+          chrome.storage.sync.set({ domain: storedDomain, addNumber, addLastInitial, showAsterisk, maskingStyle, maskCount: newCount });
           window.close();
         });
       });

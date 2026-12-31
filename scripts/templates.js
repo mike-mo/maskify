@@ -1,6 +1,7 @@
 'use strict';
 
 const copy = require('./copy');
+const { COMPOSED } = require('./release-screenshots');
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, character => ({
@@ -73,10 +74,23 @@ function image(buffer, alt, className = '') {
   return `<img class="${className}" src="data:image/png;base64,${buffer.toString('base64')}" alt="${escapeHtml(alt)}">`;
 }
 
+function stylesDemoHtml(lang, mode) {
+  const t = copy[lang].styles;
+  const index = ['realistic', 'marked', 'pixelated'].indexOf(mode);
+  if (index < 0) throw new Error(`Unknown masking example: ${mode}`);
+  const names = ['Carla Ruiz', 'Mateo Vega', 'Carla Ruiz'];
+  const addresses = ['carla@team.example', 'mateo@team.example', 'carla@team.example'];
+  return document(lang, 'composition', `<section id="style-panel" class="style-panel">
+    <h2>${escapeHtml(t.titles[index])}</h2><p class="style-setting">${escapeHtml(t.settings[index])}</p>
+    <p class="style-support">${escapeHtml(t.lines[index])}</p>
+    ${names.map((name, row) => `<div class="style-row"><span class="style-person">${name}</span>
+      <span class="style-email" data-fit>${addresses[row]}</span></div>`).join('')}</section>`);
+}
+
 function compositionHtml(lang, frame, images) {
   const t = copy[lang];
   const content = t[frame];
-  const index = ['result', 'coverage', 'controls'].indexOf(frame) + 1;
+  const index = COMPOSED.findIndex(item => item.key === frame) + 1;
   let demonstration;
   if (frame === 'result') {
     demonstration = `
@@ -86,6 +100,9 @@ function compositionHtml(lang, frame, images) {
         <figure class="after"><figcaption><span>${escapeHtml(content.after)}</span><span class="consistency">${escapeHtml(content.consistency)}</span></figcaption>${image(images.after, content.after)}</figure>
       </div>
       <p class="action" data-fit>${escapeHtml(content.action)} <span class="action-name">${escapeHtml(content.button)}</span></p>`;
+  } else if (frame === 'styles') {
+    demonstration = `<div class="styles-grid">${['realistic', 'marked', 'pixelated'].map((mode, i) =>
+      image(images[mode], `${content.titles[i]}. ${content.lines[i]}`)).join('')}</div>`;
   } else if (frame === 'coverage') {
     demonstration = `<div class="coverage-grid">
       ${['summary', 'link', 'fields'].map((key, i) => `
@@ -114,15 +131,15 @@ function compositionHtml(lang, frame, images) {
       </header>
       <section class="intro">
         <h1 data-fit>${content.headline.map(escapeHtml).join('<br>')}</h1>
-        <p data-fit>${escapeHtml(content.description)}</p>
+        ${frame === 'styles' ? '' : `<p data-fit>${escapeHtml(content.description)}</p>`}
       </section>
       ${demonstration}
       <footer>
         <span>${escapeHtml(t.useCases)}</span>
         <span>${escapeHtml(t.reminder)}</span>
-        <span class="page-number">${index} / 3</span>
+        <span class="page-number">${index} / ${COMPOSED.length}</span>
       </footer>
     </main>`);
 }
 
-module.exports = { demoHtml, compositionHtml };
+module.exports = { demoHtml, stylesDemoHtml, compositionHtml };

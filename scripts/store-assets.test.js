@@ -41,7 +41,7 @@ test('store builds use canonical sources without committed copies, browsers, or 
   assert(first.get('scripts/assets/Manrope-OFL.txt').toString('utf8').includes('SIL OPEN FONT LICENSE'));
   assert.deepEqual([...first.keys()], [...second.keys()]);
   for (const [file, bytes] of first) assert(bytes.equals(second.get(file)), file);
-  assert.equal(new Set(imageSpecs().map(artworkFile)).size, 14, '22 store images have 14 shared source images');
+  assert.equal(new Set(imageSpecs().map(artworkFile)).size, 17, '27 store images have 17 shared source images');
   for (const store of STORES) {
     const files = buildStoreFiles(ROOT, store.id);
     for (const spec of imageSpecs().filter(spec => spec.store === store.id)) {
@@ -89,6 +89,14 @@ test('all runtime inputs, added files and modified approved image bytes fail clo
   assert.throws(() => verifyArtwork(root), /approved artwork bytes differ/);
 });
 
+test('reordering screenshot frames invalidates artwork source approval', t => {
+  const root = sourceFixture(t);
+  const target = path.join(root, 'scripts', 'release-screenshots.js');
+  fs.copyFileSync(path.join(ROOT, 'scripts', 'release-screenshots.js'), target);
+  fs.appendFileSync(target, '\nCOMPOSED.reverse();\n');
+  assert.throws(() => verifyArtwork(root), /Artwork source inputs changed/);
+});
+
 test('shared privacy text is derived from canonical HTML and unsupported markup fails explicitly', t => {
   const root = sourceFixture(t);
   const canonical = policyText(root);
@@ -121,13 +129,13 @@ test('trusted listing builds support historical paths and reject ambiguous layou
 
 test('each store has its exact required graphics and localized or shared screenshot set', () => {
   const specs = imageSpecs();
-  assert.equal(specs.length, 22);
+  assert.equal(specs.length, 27);
   for (const store of STORES) {
     const assets = specs.filter(spec => spec.store === store.id);
     const icon = assets.find(spec => spec.kind === 'icon');
     assert.deepEqual([icon.width, icon.height], store.id === 'edge' ? [300, 300] : [128, 128]);
     const screenshots = assets.filter(spec => spec.kind === 'screenshot');
-    assert.equal(screenshots.length, store.id === 'firefox' ? 3 : 6);
+    assert.equal(screenshots.length, store.id === 'firefox' ? 4 : 8);
     for (const image of screenshots) {
       assert.deepEqual([image.width, image.height], store.id === 'firefox' ? [2400, 1800] : [1280, 800]);
       assert.equal(image.locale === 'shared', store.id === 'firefox');
@@ -135,7 +143,7 @@ test('each store has its exact required graphics and localized or shared screens
     const promos = assets.filter(spec => spec.kind === 'promo');
     assert.equal(promos.length, store.id === 'firefox' ? 0 : 2);
     for (const promo of promos) {
-      assert.equal(promo.required, store.id === 'chrome' && promo.width === 440);
+      assert.equal(promo.required, false);
       assert.equal(promo.locale, undefined);
     }
   }
@@ -149,14 +157,15 @@ test('copy conversion preserves the literal replacement marker and approved word
 });
 
 test('promos are language-neutral and Firefox frames keep editorial captions outside the image', () => {
-  const images = Object.fromEntries(['before', 'after', 'summary', 'link', 'fields', 'popup']
+  const images = Object.fromEntries(['before', 'after', 'summary', 'link', 'fields', 'popup',
+    'realistic', 'marked', 'pixelated']
     .map(key => [key, Buffer.from('fixture')]));
   for (const kind of ['small', 'marquee']) {
     const html = promoHtml(kind);
     assert(html.includes('/brand.svg'));
     assert(!html.includes('before you share'));
   }
-  for (const frame of ['result', 'coverage', 'controls']) {
+  for (const frame of ['result', 'styles', 'coverage', 'controls']) {
     const html = amoHtml(frame, images);
     assert(html.includes('width:2400px;height:1800px'));
     assert(!html.includes(copy.en[frame].headline[0]));

@@ -47,7 +47,7 @@ test('assembled Pages preserve public URLs and valid favicon paths', t => {
     }
   }
   for (const file of ['README.md', 'icons/index.html', 'icons/gallery.css', 'screenshots/index.html',
-    'screenshots/en/01-result.png', 'screenshots/es/03-controls.png']) {
+    'screenshots/en/01-result.png', 'screenshots/es/04-controls.png']) {
     assert(fs.existsSync(path.join(output, file)), `${file} missing from Pages`);
   }
   for (const file of ['icons/index.html', 'screenshots/index.html']) {

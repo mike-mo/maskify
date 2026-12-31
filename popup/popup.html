@@ -119,6 +119,10 @@
       outline-color: var(--invalid);
     }
 
+    input:disabled {
+      opacity: 0.5;
+    }
+
     input[type="checkbox"] {
       accent-color: var(--accent);
     }
@@ -202,7 +206,14 @@
     <h1 id="popupTitle">Maskify</h1>
   </div>
   <div class="body">
-    <p id="popupDescription" class="description">Replace email addresses on this page with made-up ones.</p>
+    <p id="popupDescription" class="description">Mask email addresses on this page.</p>
+    <div class="field">
+      <label id="labelMaskingStyle" class="field-label" for="maskingStyle">Masking style</label>
+      <select id="maskingStyle" class="domain-input">
+        <option id="styleFakeNames" value="fakeNames">Fake Names</option>
+        <option id="styleRedacted" value="redacted">Redacted</option>
+      </select>
+    </div>
     <div class="field">
       <label id="labelDomain" class="field-label" for="domainInput">Domain</label>
       <input type="text" id="domainInput" class="domain-input" placeholder="example.com" />
@@ -233,6 +244,7 @@
     <a id="donateLink" class="donate-link" href="https://buymeacoffee.com/mikemo" target="_blank" rel="noopener noreferrer">Buy me a coffee ☕</a>
   </div>
   <script src="../data/domain-utils.js"></script>
+  <script src="../data/redaction.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

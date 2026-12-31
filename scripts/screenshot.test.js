@@ -4,12 +4,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 const { test } = require('node:test');
 const { COMPOSED, selectAssets } = require('./release-screenshots');
-const { normalizeChromiumLangTag, pngDimensions } = require('./screenshot');
-const { compositionHtml, demoHtml } = require('./templates');
+const { normalizeChromiumLangTag, pngDimensions, captureSourceImages,
+  configurePopup, waitForSavedSettings } = require('./screenshot');
+const { chromium } = require('playwright');
+const { compositionHtml, demoHtml, stylesDemoHtml } = require('./templates');
 const copy = require('./copy');
 const { startServer } = require('./server');
+const { captureFixtureSource } = require('./capture-fixture');
 
 function fixture(t, files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'maskify-assets-test-'));
@@ -22,13 +26,21 @@ function fixture(t, files) {
   return root;
 }
 
-test('release assets contain only the three finished frames per locale', t => {
+test('release assets contain only the four finished frames per locale', t => {
   const root = fixture(t, [...COMPOSED.map(frame => frame.file), 'popup.png', 'unrelated.png']);
+  fs.mkdirSync(path.join(root, 'screenshots', 'en', 'raw'));
+  fs.writeFileSync(path.join(root, 'screenshots', 'en', 'raw', 'before.png'), 'source only');
   const assets = selectAssets(root);
   assert.equal(assets.generation, 'composed');
-  assert.equal(assets.files.length, 6);
+  assert.equal(assets.files.length, 8);
+  assert.deepEqual(assets.english.map(asset => asset.asset), ['en-01-result.png', 'en-02-styles.png', 'en-03-coverage.png', 'en-04-controls.png']);
+  assert(!assets.files.some(file => file.endsWith('popup.png') || file.endsWith('unrelated.png') || file.includes('/raw/')));
+});
+
+test('historical three-frame releases retain their original filenames', t => {
+  const assets = selectAssets(fixture(t, ['01-result.png', '02-coverage.png', '03-controls.png']));
+  assert.equal(assets.generation, 'composed');
   assert.deepEqual(assets.english.map(asset => asset.asset), ['en-01-result.png', 'en-02-coverage.png', 'en-03-controls.png']);
-  assert(!assets.files.some(file => file.endsWith('popup.png') || file.endsWith('unrelated.png')));
 });
 
 test('older releases retain their popup and test-page assets', t => {
@@ -41,13 +53,13 @@ test('older releases retain their popup and test-page assets', t => {
 test('an incomplete new set cannot fall back to otherwise complete legacy assets', t => {
   const root = fixture(t, ['popup.png', 'testpage.png']);
   fs.writeFileSync(path.join(root, 'screenshots', 'en', '01-result.png'), '');
-  assert.throws(() => selectAssets(root), /Incomplete composed screenshots.*es\/03-controls\.png/);
+  assert.throws(() => selectAssets(root), /Incomplete composed screenshots.*es\/04-controls\.png/);
 });
 
 test('an incomplete locale is rejected', t => {
   const root = fixture(t, COMPOSED.map(frame => frame.file));
-  fs.unlinkSync(path.join(root, 'screenshots', 'es', '02-coverage.png'));
-  assert.throws(() => selectAssets(root), /es\/02-coverage\.png/);
+  fs.unlinkSync(path.join(root, 'screenshots', 'es', '02-styles.png'));
+  assert.throws(() => selectAssets(root), /es\/02-styles\.png/);
 });
 
 test('missing legacy output is reported', t => {
@@ -69,8 +81,9 @@ test('PNG dimensions are read from IHDR and invalid data is rejected', () => {
   assert.throws(() => pngDimensions(Buffer.from('not an image')), /Invalid PNG/);
 });
 
-test('each locale has editable demo content and all three compositions', () => {
-  const images = Object.fromEntries(['before', 'after', 'summary', 'link', 'fields', 'popup'].map(key => [key, Buffer.from('image')]));
+test('each locale has editable demo content and all four compositions', () => {
+  const images = Object.fromEntries(['before', 'after', 'summary', 'link', 'fields', 'popup',
+    'realistic', 'marked', 'pixelated'].map(key => [key, Buffer.from('image')]));
   for (const lang of ['en', 'es']) {
     assert(demoHtml(lang).includes('carla@team.example'));
     for (const { key } of COMPOSED) {
@@ -78,7 +91,156 @@ test('each locale has editable demo content and all three compositions', () => {
       assert(html.includes(`<html lang="${lang}">`));
       assert(html.includes(copy[lang][key].headline[0]));
       assert(!html.includes('undefined'));
+      assert(html.includes(`${COMPOSED.findIndex(frame => frame.key === key) + 1} / 4`));
     }
+    assert(stylesDemoHtml(lang, 'pixelated').includes(lang === 'es' ? 'Pixelado' : 'Pixelated'));
+    assert(stylesDemoHtml(lang, 'pixelated').includes(lang === 'es' ? 'Censurado' : 'Redacted'));
+  }
+});
+
+test('capture fixtures reset deterministic samples without entering the shipped manifest', () => {
+  const root = path.resolve(__dirname, '..');
+  for (const lang of ['en', 'es']) {
+    let reset;
+    const context = vm.createContext({
+      chrome: { i18n: { getUILanguage: () => lang }, runtime: { onMessage: {
+        addListener: listener => {
+          const previous = reset;
+          reset = settings => { previous?.(settings); listener(settings); };
+        },
+      } } },
+      crypto: { getRandomValues: array => array.fill(255) },
+    });
+    for (const locale of ['en', 'es']) {
+      vm.runInContext(fs.readFileSync(path.join(root, 'data', `names-${locale}.js`), 'utf8'), context);
+    }
+    vm.runInContext(captureFixtureSource(), context);
+    const sample = () => vm.runInContext(`({
+      draws: [Math.random(), Math.random()],
+      tiles: Array.from(crypto.getRandomValues(new Uint8Array(10))),
+      other: Array.from(crypto.getRandomValues(new Uint8Array(3)))
+    })`, context);
+    reset({ addNumber: true });
+    const first = sample();
+    reset({ addNumber: true });
+    assert.equal(JSON.stringify(sample()), JSON.stringify(first));
+    assert(first.draws.every(draw => draw >= 0 && draw < 1));
+    assert.deepEqual(Array.from(first.other), [255, 255, 255]);
+    reset({ addNumber: false });
+    assert.notEqual(JSON.stringify(sample().draws), JSON.stringify(first.draws));
+  }
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json')));
+  assert(!JSON.stringify(manifest).includes('capture-fixture'));
+});
+
+test('actual masking-panel captures keep rounded corners transparent', async () => {
+  const images = await captureSourceImages('en');
+  const browser = await chromium.launch({ channel: 'chromium', headless: true });
+  try {
+    const page = await browser.newPage();
+    for (const mode of ['realistic', 'marked', 'pixelated']) {
+      const alpha = await page.evaluate(async data => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d');
+        context.drawImage(image, 0, 0);
+        return [[0, 0], [image.width - 1, 0], [0, image.height - 1],
+          [image.width - 1, image.height - 1], [image.width / 2, image.height / 2]]
+          .map(([x, y]) => context.getImageData(x, y, 1, 1).data[3]);
+      }, images[mode].toString('base64'));
+      assert.deepEqual(alpha, [0, 0, 0, 0, 255], `${mode}: transparent corners, opaque card interior`);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('popup capture checks actual controls and rejects a wrong control before masking', async () => {
+  const browser = await chromium.launch({ channel: 'chromium', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<select id="maskingStyle"><option value="fakeNames">Names</option>
+      <option value="redacted">Redacted</option></select><input id="domainInput">
+      <input type="checkbox" id="addNumber"><input type="checkbox" id="addLastInitial">
+      <input type="checkbox" id="showAsterisk">`);
+    await page.evaluate(() => {
+      window.chrome = { storage: { sync: { get: async () => ({}) } } };
+    });
+    await configurePopup(page);
+    await configurePopup(page, { style: 'redacted', number: false, marker: false });
+    await page.evaluate(() => document.querySelector('#maskingStyle').addEventListener('change', () => {
+      document.querySelector('#addNumber').checked = false;
+    }));
+    await assert.rejects(configurePopup(page), /Popup controls must match/);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('post-click persistence checks await reads, poll false values and reject missing saves', async () => {
+  const browser = await chromium.launch({ channel: 'chromium', headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.evaluate(() => {
+      window.reads = 0;
+      window.chrome = { storage: { sync: { get: async () => {
+        window.reads++;
+        await new Promise(resolve => setTimeout(resolve, 10));
+        return { maskingStyle: window.reads >= 3 ? 'redacted' : 'fakeNames' };
+      } } } };
+    });
+    await waitForSavedSettings(page, { maskingStyle: 'redacted' });
+    assert.equal(await page.evaluate(() => window.reads), 3);
+    await assert.rejects(waitForSavedSettings(page, { maskingStyle: 'missing' }, 100),
+      /Popup settings were not saved/);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the real popup preview matches its monospace font and accent color in both themes', async () => {
+  const root = path.resolve(__dirname, '..');
+  const messages = JSON.parse(fs.readFileSync(path.join(root, '_locales', 'en', 'messages.json')));
+  const browser = await chromium.launch({ channel: 'chromium', headless: true });
+  try {
+    for (const colorScheme of ['light', 'dark']) {
+      const page = await browser.newPage({ colorScheme });
+      await page.setContent(fs.readFileSync(path.join(root, 'popup', 'popup.html'), 'utf8')
+        .replace(/<script[\s\S]*?<\/script>/g, ''));
+      await page.evaluate(messages => {
+        window.chrome = {
+          i18n: { getMessage: key => messages[key].message },
+          storage: { sync: { get: (defaults, callback) => callback(defaults) } },
+        };
+      }, messages);
+      for (const file of ['data/domain-utils.js', 'data/redaction.js', 'popup/popup.js']) {
+        await page.addScriptTag({ path: path.join(root, file) });
+      }
+      await page.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
+      await page.locator('#maskingStyle').selectOption('redacted');
+      const style = await page.locator('#previewAddress').evaluate(host => {
+        const context = getComputedStyle(host);
+        const tile = getComputedStyle(host.firstElementChild);
+        return { hostFont: context.fontFamily, hostSize: context.fontSize, hostColor: context.color,
+          tileFont: tile.fontFamily, tileSize: tile.fontSize,
+          text: host.textContent, pattern: host.firstElementChild.style.backgroundImage };
+      });
+      assert.equal(style.text, '########');
+      assert.equal(style.tileFont, style.hostFont);
+      assert.equal(style.tileSize, style.hostSize);
+      const expectedColor = style.hostColor.match(/\d+/g).slice(0, 3).map(Number);
+      const colors = Array.from(style.pattern.matchAll(/rgba?\((\d+),\s*(\d+),\s*(\d+)/g),
+        match => match.slice(1, 4).map(Number));
+      assert(colors.length > 0);
+      for (const color of colors) assert.deepEqual(color, expectedColor);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
   }
 });
 
@@ -95,6 +257,7 @@ test('localized UI copy has matching keys, valid descriptions, and English HTML 
   for (const key of [
     'popupTitle', 'popupDescription', 'labelDomain', 'labelAddNumber', 'labelAddLastInitial',
     'labelShowAsterisk', 'labelPreview', 'buttonMask', 'donateLink',
+    'labelMaskingStyle', 'styleFakeNames', 'styleRedacted',
   ]) {
     const id = key === 'buttonMask' ? 'sendmessageid' : key;
     const match = html.match(new RegExp(`<([a-z][a-z0-9]*)\\b[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)</\\1>`));

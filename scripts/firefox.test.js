@@ -131,5 +131,63 @@ for (const locale of ['en', 'es']) {
     ), 15_000, 'Repeated shortcut activation must preserve already-masked addresses');
     assert.equal(await driver.findElement(By.id('address')).getText(), masked);
     assert.equal(await driver.getTitle(), `Contact ${masked}`);
+    await driver.switchTo().newWindow('tab');
+    await driver.get(popupUrl);
+    await driver.wait(async () => (await driver.findElement(By.id('previewAddress')).getText()).includes('@'), 15_000);
+    await driver.executeScript(`
+      const style = document.getElementById("maskingStyle");
+      style.value = "redacted";
+      style.dispatchEvent(new Event("change"));
+    `);
+    const bar = '########';
+    assert.equal(await driver.findElement(By.id('previewAddress')).getText(), bar);
+    assert.equal(await driver.findElement(By.id('domainInput')).isEnabled(), false);
+    assert.equal(await driver.findElement(By.id('styleRedacted')).getText(), messages.styleRedacted.message);
+    await driver.executeScript(`
+      return browser.tabs.query({}).then(tabs => {
+        const target = tabs.find(tab => tab.url === arguments[0]);
+        if (!target) throw new Error("The masking target tab was not found");
+        return browser.tabs.update(target.id, {active: true});
+      }).then(() => document.getElementById("sendmessageid").click());
+    `, `${server.origin}/`);
+    await driver.switchTo().window(target);
+    // Reload restores originals; the command must use the style just saved by the popup.
+    await driver.get(server.origin);
+    await shortcut();
+    await driver.wait(async () => (await driver.findElement(By.id('address')).getText()) === bar,
+      15_000, 'Firefox shortcut did not use the saved redaction style');
+    assert.equal(await driver.getTitle(), `Contact ${bar}`);
+    assert.equal(await driver.executeScript(`
+      const tile = document.querySelector("#address maskify-redaction");
+      if (!tile) return null;
+      const range = document.createRange();
+      range.selectNodeContents(tile);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return selection.toString();
+    `), bar);
+    const tile = await driver.executeScript(`
+      const node = document.querySelector("#address maskify-redaction");
+      const box = node.getBoundingClientRect();
+      const selected = getSelection().getRangeAt(0).getBoundingClientRect();
+      const marker = document.createElement("i");
+      marker.style.cssText = "all:initial!important;display:inline-block!important;width:0!important;height:0!important;vertical-align:baseline!important";
+      node.append(marker);
+      const nativeBaseline = marker.getBoundingClientRect().bottom;
+      marker.remove();
+      const cell = Math.max(2, Math.round(parseFloat(getComputedStyle(node.parentElement).fontSize) / 4));
+      return { width: box.width, cell, nativeBaseline,
+        baseline: box.bottom + parseFloat(getComputedStyle(node).verticalAlign),
+        selectionLeft: selected.left - box.left, selectionRight: selected.right - box.left,
+        renderedCell: parseFloat(getComputedStyle(node).backgroundSize.split(",")[0].split(" ")[1]) };
+    `);
+    assert(tile.width > 0 && tile.width % tile.cell === 0);
+    assert.equal(tile.renderedCell, tile.cell);
+    assert(Math.abs(tile.nativeBaseline - tile.baseline) <= 1);
+    assert(tile.selectionLeft > 0 && tile.selectionRight < tile.width);
+    assert.equal(await driver.findElement(By.id('link')).getDomAttribute('href'), `mailto:${bar}`);
+    assert.equal(await driver.findElement(By.id('email')).getAttribute('value'), bar);
+    assert.equal(await driver.findElement(By.id('notes')).getAttribute('value'), bar);
   });
 }

@@ -32,6 +32,8 @@ body { font-family: Manrope, sans-serif; }
 .amo-coverage .amo-content { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; align-items: center; }
 .amo-coverage .source { align-items: flex-start; }
 .amo-coverage .native-ui { width: 100%; border: 3px solid #d4e3ec; border-radius: 24px; }
+.amo-styles .amo-content { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; align-items: center; }
+.amo-styles .native-ui { width: 100%; }
 .amo-controls .amo-content { display: flex; align-items: center; justify-content: center; }
 .amo-controls .source { height: 100%; width: 100%; }
 .amo-controls .native-ui { border-radius: 24px; border: 3px solid #b9d2e3; box-shadow: 0 24px 64px #16496b18; }

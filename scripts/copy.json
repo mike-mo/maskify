@@ -13,6 +13,13 @@
       "action": "Open Maskify and click",
       "button": "Mask Emails"
     },
+    "styles": {
+      "headline": ["Three ways to hide", "email addresses."],
+      "description": "Choose realistic replacements, marked replacements, or pixelated text.",
+      "titles": ["Realistic", "Marked", "Pixelated"],
+      "settings": ["Fake Names", "Fake Names with ***", "Redacted"],
+      "lines": ["Looks like a real address.", "Shows it was replaced.", "Clearly hidden."]
+    },
     "coverage": {
       "headline": ["Email links and", "form fields, too."],
       "description": "Choose Mask Emails to replace addresses in all three places.",
@@ -25,7 +32,7 @@
     },
     "controls": {
       "headline": ["Choose the", "replacement format."],
-      "description": "Set a domain and choose whether to add a number or a random initial.",
+      "description": "Choose fake names or pixelated placeholders. For fake names, set a domain, number or initial.",
       "marker": "Mark replacements with ***.",
       "caption": "The preview updates as you change the settings.",
       "domain": "demo.test",
@@ -65,6 +72,13 @@
       "action": "Abre Maskify y pulsa",
       "button": "Enmascarar correos"
     },
+    "styles": {
+      "headline": ["Tres formas de ocultar", "correos electrónicos."],
+      "description": "Elige direcciones realistas, sustituciones marcadas o texto pixelado.",
+      "titles": ["Realista", "Marcado", "Pixelado"],
+      "settings": ["Nombres ficticios", "Nombres ficticios con ***", "Censurado"],
+      "lines": ["Parece una dirección real.", "Indica que se ha sustituido.", "Se ve que está oculto."]
+    },
     "coverage": {
       "headline": ["También en enlaces", "y formularios."],
       "description": "Pulsa Enmascarar correos para sustituir las direcciones en estos tres lugares.",
@@ -77,7 +91,7 @@
     },
     "controls": {
       "headline": ["Elige el formato", "de los reemplazos."],
-      "description": "Elige un dominio. Puedes agregar un número o una inicial aleatoria.",
+      "description": "Elige nombres ficticios o texto pixelado. Con nombres, ajusta el dominio, el número o la inicial.",
       "marker": "Marca las direcciones sustituidas con ***.",
       "caption": "La vista previa cambia con tus ajustes.",
       "domain": "demo.test",

@@ -13,13 +13,17 @@ on:
         description: 'Release tag to check against manifest.json'
         type: string
         required: true
+      artifact_prefix:
+        description: 'Separate artifact names when called more than once in one run'
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
   firefox:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         version: ['140.0', 'latest']
@@ -48,7 +52,7 @@ jobs:
 
   check:
     needs: firefox
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
         with:
@@ -75,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: hashFiles('store-artwork/approved.json') != ''
         with:
-          name: store-listings
+          name: ${{ inputs.artifact_prefix }}store-listings
           path: dist/store-assets/
           if-no-files-found: error
           retention-days: 7
@@ -85,7 +89,7 @@ jobs:
         run: node scripts/release-assets.js build "$RUNNER_TEMP/maskify-release"
       - uses: actions/upload-artifact@v6
         with:
-          name: release-assets
+          name: ${{ inputs.artifact_prefix }}release-assets
           path: ${{ runner.temp }}/maskify-release/*
           if-no-files-found: error
           retention-days: 7

@@ -9,6 +9,7 @@ Maskify replaces email addresses on the current page with made-up ones for scree
 Open Maskify and click **Mask Emails**, or press **Alt+Shift+M**. It replaces addresses in page text, the current tab's title, email links, and form fields. Repeated addresses get the same replacement during that action.
 
 Features:
+- Choose **Fake Names** (default) or **Redacted**, pixelated decoy lettering that copies as ASCII `########`. Each sample pixelates independently generated nonsense shaped like `local@domain.tld`, never the original email, format or length. The lettering follows the surrounding font and text color on a transparent background. Fields and tab titles use plain hashes. Fake-name formatting options stay saved when redaction is selected.
 - 🌐 Choose a domain for the maskified addresses, or keep the `example.com` default.
 - ⚙️ Add a random number, a random initial, or the `***` marker. A preview shows the format as you change the options.
 - 💾 Click **Mask Emails** to apply your chosen format and save your preferences for next time.
@@ -26,6 +27,7 @@ Maskify cambia las direcciones de correo de la página por otras inventadas para
 Abre Maskify y pulsa **Enmascarar correos**, o usa **Alt+Shift+M**. Sustituye direcciones en el texto, el título de la pestaña actual, los enlaces de correo y los campos de formulario. La misma dirección recibe el mismo reemplazo durante esa acción.
 
 Funciones:
+- Elige **Nombres ficticios** (predeterminado) o **Censurado**, texto de señuelo pixelado que se copia como `########`. Cada muestra pixela texto aleatorio sin sentido con forma de `local@dominio.tld`, nunca el correo original, su formato ni su longitud. Las letras siguen la fuente y el color del texto circundante sobre un fondo transparente. Los campos y el título de la pestaña usan estos caracteres sin decoración. Los ajustes de los nombres se conservan al elegir la censura.
 - 🌐 Elige un dominio para las direcciones sustituidas o conserva el predeterminado `example.com`.
 - ⚙️ Agrega un número aleatorio, una inicial aleatoria o el marcador `***`. La vista previa muestra el formato mientras cambias las opciones.
 - 💾 Pulsa **Enmascarar correos** para aplicar el formato elegido y guardar tus preferencias para la próxima vez.
@@ -53,6 +55,7 @@ How to test:
 4. Check page text, the tab title, email-link destinations, and form values or placeholders. Repeated occurrences of an address should receive the same replacement during that action.
 5. Activate masking again. Already-maskified addresses should stay unchanged. Newly added addresses can be masked in a later action; the mapping is not a persistent identity map across actions or page loads.
 6. Check **Alt+Shift+M**, which uses the same masking action with the saved preferences.
+7. Reload the page, choose **Redacted**, and click **Mask Emails**. Rich text gets pixelated decoy lettering matching its surrounding font and text color; selecting it gives ASCII `########`. Its dimensions never depend on the original address. Tab titles, link destinations, fields and editable text use plain hashes. Fake-name controls are disabled but retain their values. Reopen the popup and check the saved style, then reload the page and check the shortcut. Redaction placeholders are not valid email addresses.
 
 Permissions:
 - `tabs`: the extension uses the Tabs API to identify the active tab and send it the masking command.
@@ -61,6 +64,7 @@ Permissions:
 Localization: The interface automatically uses English or Spanish based on the browser's language setting. No additional configuration is needed.
 
 Format options in the popup:
+- Masking style: **Fake Names** (default) or **Redacted** (independent synthetic pixel tiles matched to the surrounding font and text color, with underlying ASCII hashes and plain-text fallbacks)
 - Domain for the maskified addresses (defaults to `example.com`, reserved for documentation under RFC 2606)
 - Optional random number, random initial, and `***` marker
 - Preview of the format as options change
@@ -73,7 +77,7 @@ No Maskify account is required. Masking does not depend on an external service.
 
 ### Objective and audience
 
-Create three screenshots for the browser extension listing. Help people who give
+Create four screenshots for the browser extension listing. Help people who give
 live demos, share their screen, or record walkthroughs understand what Maskify
 changes, where it works on a page, and how to use it.
 
@@ -123,7 +127,24 @@ illustrative transformation is `carol@team.example` to
 blurring the whole page, so the surrounding information remains readable. The
 comparison should explain the product even without reading the supporting copy.
 
-### Screenshot 2: The coverage
+### Screenshot 2: Three replacement looks
+
+**Headline:** Three ways to hide email addresses.
+
+**Composition:** Three equal panels show the same fictional people with the same
+email text size, blue color and shared left edge. **Realistic** disables the number
+and `***` options, **Marked** uses the default numbered `***` replacements, and
+**Pixelated** shows the real synthetic redaction renderer. The secondary labels
+name the actual settings: **Fake Names**, **Fake Names with `***`**, and **Redacted**.
+These are three visual results of two masking styles, not three popup modes.
+
+**Panel captions:** Looks like a real address. Shows it was replaced. Clearly hidden.
+
+The Spanish primary titles are **Realista**, **Marcado**, and **Pixelado**, with
+**Nombres ficticios**, **Nombres ficticios con `***`**, and **Censurado** below them.
+Use actual runtime output in all panels and leave clear space above the standard footer.
+
+### Screenshot 3: The coverage
 
 **Headline:** Email links and form fields, too.
 
@@ -149,12 +170,12 @@ The captions under the three areas are:
 fields and link destinations, not only ordinary paragraphs. Do not imply the form
 is safe to submit or that the source application's stored records were changed.
 
-### Screenshot 3: The controls
+### Screenshot 4: The controls
 
 **Headline:** Choose the replacement format.
 
-**Supporting copy:** Set a domain and choose whether to add a number or a random
-initial.
+**Supporting copy:** Choose fake names or pixelated placeholders. For fake names, set a
+domain, number or initial.
 
 **Composition:** Pair the headline with a large, readable capture of the real
 popup. Use `demo.test` as the custom domain and enable the number, last-initial,
@@ -194,7 +215,7 @@ person's initial. A custom domain does not create a working inbox or email alias
   must remain understandable without zooming. Produce separate localized images
   rather than putting English and Spanish copy on the same canvas.
 
-If only two screenshots are needed, use **1 and 3**: the transformation establishes
+If only two screenshots are needed, use **1 and 4**: the transformation establishes
 the value, and the popup explains how to use it.
 
 ### Implementation references
@@ -206,19 +227,26 @@ the value, and the popup explains how to use it.
 
 ### Finished bilingual set
 
-Each locale contains `01-result.png`, `02-coverage.png`, and `03-controls.png`.
+Each locale contains `01-result.png`, `02-styles.png`, `03-coverage.png`, and
+`04-controls.png`, numbered 1 / 4 through 4 / 4. Historical releases retain their
+original three-frame or legacy screenshot inventories.
+
+The capture-only fixture in `scripts/capture-fixture.js` selects the reviewed
+`jade47` / `ivan84` and `luisa96` / `javier23` replacements and independent synthetic
+pixel patterns in a temporary extension. Production randomness remains unchanged.
 Open `screenshots\index.html` for the complete gallery, or use `npm run preview`
 from `scripts` to serve it locally.
 
 1. **Result:** "Hide email addresses before you share." / "Oculta las direcciones de correo antes de compartir."
-2. **Coverage:** "Email links and form fields, too." / "También en enlaces y formularios."
-3. **Controls:** "Choose the replacement format." / "Elige el formato de los reemplazos."
+2. **Styles:** "Three ways to hide email addresses." / "Tres formas de ocultar correos electrónicos."
+3. **Coverage:** "Email links and form fields, too." / "También en enlaces y formularios."
+4. **Controls:** "Choose the replacement format." / "Elige el formato de los reemplazos."
 
 The shared footer reads "For screen sharing and recordings." / "Para compartir
 o grabar la pantalla." The reminder remains "Review the page before sharing." /
 "Revisa la página antes de compartirla."
 
-The complete localized captions and supporting copy live in `scripts\copy.js`.
+The complete localized captions and supporting copy live in `scripts\copy.json`.
 The popup's original strings come from `_locales`, not from a redrawn interface.
 The Maskify icon is used in the extension and marketing headers: a solid blue
 envelope with a dark circular asterisk seal. Its transparent artwork is shown
@@ -227,7 +255,7 @@ The only editable icon source is `icons\maskify.svg`. Generate every export with
 `npm --prefix scripts run icons`. Use `icons\maskify300x300.png` for the English
 and Spanish store logos. This matches Edge's recommended 300 x 300 size.
 
-When updating the store, replace the existing screenshots with the three files
+When updating the store, replace the existing screenshots with the four files
 for that language, update the description with the listing copy above, and
 replace or remove any promotional tiles that still show older branding.
 Publishing an extension package alone does not update these listing assets.
@@ -254,7 +282,8 @@ Do not edit the generated files directly.
 Edge uses a 300 x 300 logo, the approved 1280 x 800 screenshots for each
 language, and optional 440 x 280 and 1400 x 560 promotional graphics.
 Chrome uses a 128 x 128 icon with transparent clear space, the same localized
-screenshots, a required 440 x 280 tile, and an optional 1400 x 560 marquee.
+screenshots, an optional but recommended 440 x 280 tile, and an optional
+1400 x 560 marquee. Extensions without a small tile are shown after those with one.
 Chrome's promotional tiles cannot be localized. Both stores therefore use a
 language-neutral icon-and-wordmark composition on the seal's navy background.
 

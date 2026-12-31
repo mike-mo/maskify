@@ -1,0 +1,9 @@
+New in Maskify 1.4.0.
+
+New Redacted style replaces email addresses in page text with pixelated placeholder text. The random pattern isn't made from the original address, and it copies as ########.
+
+In Redacted mode, form fields, tab titles and link destinations show ######## because they can only hold plain text.
+
+Fake Names is still the default. Different addresses now always get different replacements within a masking action.
+
+Review the page before sharing; names, images, and other personal details are not redacted.

@@ -18,6 +18,7 @@ extensionApi.commands.onCommand.addListener(async (command) => {
     addNumber: true,
     addLastInitial: false,
     showAsterisk: true,
+    maskingStyle: 'fakeNames',
     maskCount: 0,
   });
 
@@ -29,6 +30,7 @@ extensionApi.commands.onCommand.addListener(async (command) => {
       addNumber: settings.addNumber,
       addLastInitial: settings.addLastInitial,
       showAsterisk: settings.showAsterisk,
+      maskingStyle: settings.maskingStyle,
     });
     extensionApi.storage.sync.set({ maskCount: settings.maskCount + 1 });
   } catch {

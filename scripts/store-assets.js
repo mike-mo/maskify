@@ -62,7 +62,8 @@ function listingPaths(root = ROOT) {
 function artworkSources(root = ROOT) {
   const files = [...new Set([
     ...runtimeFiles(root), 'icons/maskify.svg', 'icons/maskify300x300.png',
-    'scripts/copy.json', 'scripts/screenshot.js', 'scripts/templates.js',
+    'scripts/copy.json', 'scripts/screenshot.js', 'scripts/capture-fixture.js', 'scripts/templates.js',
+    'scripts/release-screenshots.js',
     'scripts/demo.css', 'scripts/composition.css', 'scripts/assets/Manrope.ttf',
     'scripts/store-templates.js', 'scripts/store-compositions.css',
     ...LANGS.flatMap(lang => COMPOSED.map(frame => `screenshots/${lang}/${frame.file}`)),
@@ -93,7 +94,7 @@ function imageSpecs(root = ROOT) {
       width: store.iconSize, height: store.iconSize, required: true },
     ...(store.id === 'firefox' ? [] : [
       { store: store.id, file: 'promo-small-440x280.png', kind: 'promo', label: 'Small promotional tile',
-        width: 440, height: 280, required: store.id === 'chrome' },
+        width: 440, height: 280, required: false },
       { store: store.id, file: 'promo-marquee-1400x560.png', kind: 'promo', label: 'Marquee promotional tile',
         width: 1400, height: 560, required: false },
     ]),
@@ -401,6 +402,10 @@ async function captureArtwork() {
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.writeFileSync(destination, data);
   }
+  for (const obsolete of ['firefox-02-coverage.png', 'firefox-03-controls.png']) {
+    const file = diskPath(ROOT, `store-artwork/${obsolete}`);
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+  }
   writeArtworkApproval();
   writeStoreAssets();
   await check();
@@ -514,8 +519,8 @@ if (require.main === module) {
 }
 
 module.exports = {
-  STORES, LANGS, TEXT_FILES, imageSpecs, section, plainText, pngInfo, validateImage,
-  validateChromePadding, copyFiles, makeArchive, check, previewRoutes,
-  policyText, listingPaths, artworkFile, artworkSources, sourceHashes, verifyArtwork, writeArtworkApproval,
+  STORES, imageSpecs, section, plainText, validateImage,
+  validateChromePadding, makeArchive, check, previewRoutes,
+  policyText, listingPaths, artworkFile, sourceHashes, verifyArtwork,
   buildStoreFiles, buildStoreAssets, writeStoreAssets,
 };

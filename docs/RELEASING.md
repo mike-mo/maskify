@@ -22,7 +22,9 @@ release. Its listing pack is not an extension; use the separate Firefox package.
 | Actions name | Entry point | Responsibility and outputs | External writes |
 | --- | --- | --- | --- |
 | **Check: Test and build packages** (`ci.yml`) | Push, pull request, or reused by the other workflows for an exact ref | Shared regression/browser/lint checks, `release-assets`, and generated `store-listings` gallery/packs | None |
-| **GitHub release: Attach packages** (`publish.yml`) | Published GitHub release, or manual existing stable tag | Resolve the immutable tag commit, reuse checks, verify and attach the resulting assets | GitHub release assets only; never store submission |
+| **Prepare release** (`prepare-release.yml`) | Manual on main, next stable version | Check approved sources, create or resume a version-only PR | One bot commit, new branch and PR; never approval or merge |
+| **Finalize release** (`finalize-release.yml`) | Owner-merged preparation PR, or manual on main with that PR number | Validate owner approval and exact merged source, check packages, create tag/draft, explicitly reuse attachment | Immutable tag, matching draft and verified release assets; never publication |
+| **GitHub release: Attach packages** (`publish.yml`) | Published GitHub release, manual existing stable tag, or reusable call from finalization | Resolve the immutable tag commit, reuse checks, verify and attach the resulting assets | GitHub release assets only; never store submission |
 | **Firefox store: Plan or publish** (`firefox-publish.yml`) | Manual, workflow on main, exact approved SHA/version | Default offline `amo-plan`; protected read-only credential check, sync or new-version submission | `auth-check` reads AMO only; authorized sync/publish can write, with `amo-receipt` |
 | **Edge store: Plan, status or draft upload** (`edge-publish.yml`) | Manual, workflow on main, exact approved SHA/version | Default offline `edge-plan`; protected real-operation status/credential check or explicitly confirmed draft upload | `status` uses GET only; `upload` replaces the draft package, with intent/receipt; never certification or publication |
 
@@ -117,7 +119,152 @@ writer, but substitutes the approved padded Chrome icon. The release workflow's
 `maskify.zip` remains unchanged for Edge; `maskify-chrome-assets.zip` remains a
 listing pack, not an extension. No Chrome store upload is automated.
 
-## Prepare a version
+## Prepare and finalize a release in Actions
+
+Routine releases need no AI agent or local version/tag commands. Merge reviewed
+features, approved artwork and copy into main first. Preparation does not collect
+unmerged feature branches or regenerate artwork.
+
+Before running Prepare release, merge the target version's AMO notes under
+`amo/versions/VERSION/release-notes.txt` and `reviewer-notes.txt`, alongside the
+reviewed features and artwork. Notes for 1.4.0 are prepared here while the manifest
+remains at 1.3.0. Prepare release changes only the manifest version in its own PR;
+it does not add notes or other source files.
+
+### Owner setup
+
+In **Settings > Actions > General > Workflow permissions**, enable **Allow
+GitHub Actions to create and approve pull requests**. This repository's inspected
+setting was disabled, with read-only default workflow permissions. Leave the
+default token read-only: these workflows request write access only in the jobs
+that need it. Enabling the setting permits PR creation, but these workflows
+never approve or merge PRs. No App, PAT or store credentials are required.
+
+Keep main protected by your normal required checks/reviews and prohibit tag
+updates/deletions through repository rules where available. The workflows do not
+modify those settings or bypass protection. Finalization independently requires
+an undismissed **owner approval on the exact PR head**, with no outstanding
+changes-requested review. Approve after the final commit; a stale approval is
+rejected even if repository rules would allow merging.
+
+[Current GitHub trigger semantics](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+allow token-created or updated PRs to start CI in an approval-required state.
+Select **Approve workflows to run** in the PR if requested, then wait for checks.
+Do not assume bot PR checks run unattended. The owner merges normally, which
+triggers finalization. Token-created tags/releases do not automatically chain
+the package workflow, so finalization explicitly calls `publish.yml`. If the
+merge event is unavailable or suppressed, use PR-keyed manual recovery.
+
+### Routine operation
+
+1. On main, run **Actions > Prepare release > Run workflow**, entering the next
+   stable `MAJOR.MINOR.PATCH`, without a `v` prefix. Components must be canonical
+   integers from 0 to 65535, strictly newer than main's version, and at least
+   `1.3.0`. The source check builds current listing packs with the bumped manifest;
+   it never captures artwork. Only the manifest version bytes enter the PR.
+2. Open the preparation PR linked in the run summary. Review its single bot
+   commit, approve CI runs if requested, and wait for checks. Approve the exact
+   head and merge through the normal process. Never add other edits to this PR.
+3. Watch **Finalize release**. It refetches repository/PR/commit/review metadata,
+   validates a single bot-authored and bot-committed version-only preparation,
+   verifies that the actual merged commit is on main and changes only the
+   version relative to its first parent, then runs shared CI at that SHA.
+   It never substitutes PR head or a later main commit. Squash, merge and
+   single-commit rebase merges are supported when those invariants hold.
+4. After those checks, finalization revalidates the PR and creates an annotated
+   immutable tag at that merged SHA and a **draft** with editable GitHub-generated
+   notes. It explicitly reuses package attachment, which requires resolution
+   to the verified merged SHA and checks the exact tag again. The pre-tag check uses `preparation-` artifact names; attachment's
+   second CI call uses normal names to avoid immutable-artifact collisions.
+5. Inspect the draft notes, package assets, `SHA256SUMS` and
+   `release-provenance.json`. Its commit must equal the merged/tagged SHA.
+   **Publish the draft explicitly in Releases only after verified attachment
+   succeeds.** Draft existence, or tag creation, is not completed attachment.
+   Browser-store upload/submission stays separately authorized.
+
+Write jobs execute dependency-free orchestration or attachment helpers from the
+trusted workflow revision, with no candidate checkout or dependency execution.
+Candidate source/artwork/test/build jobs have read-only permissions and no write
+credential. PR identity comes from same-repository/base metadata, the GitHub
+Actions creator and commit accounts, single-parent history, exact tree/manifest
+diff and owner head approval, not a branch name, label or body marker alone.
+
+### Recovery and conflicts
+
+Run **Finalize release** on **main**, supplying the **preparation PR number**.
+Do not supply a guessed SHA or create a replacement tag at latest main.
+The run summary links the PR, exact commit and run; the draft step also links
+the release. This recovery works even after main advances or the prep branch
+is deleted, provided the recorded merged commit remains on main.
+
+If preparation fails before PR creation, rerun **Prepare release** with the
+same version. It can reuse only an identical existing bot commit/branch and
+open PR based on the checked main SHA. It never updates an existing branch or
+force-pushes. If main advanced, or someone edited/closed/merged that PR, stop
+and inspect rather than silently adopting or replacing it. A merged PR belongs
+in **Finalize release**, not another preparation run.
+
+If checks fail, fix the reviewed source through normal PRs before preparing a
+new version. A source/artwork change must not be made by refreshing approval
+hashes merely to get a version release through. If the merged preparation lacks
+required owner approval, finalization fails closed; inspect the review history
+and prepare a new properly approved version rather than bypassing the gate.
+
+If tag creation succeeded but draft creation failed, retry finalization. A
+matching lightweight or annotated tag must resolve to the exact merged SHA;
+conflicting/moved tags are rejected. An existing draft is resumed only when
+it is stable and carries this preparation's repository, PR and commit marker.
+Unrelated drafts, published releases or conflicting assets require manual
+inspection; never delete/move a tag, overwrite historical bytes, or strip the
+draft's preparation marker to make recovery pass.
+
+If attachment failed, the draft stays unpublished. Retry **Finalize release**
+with the same PR, or **GitHub release: Attach packages** with the exact existing
+tag when only asset attachment needs recovery. The shared uploader compares
+every existing asset before filling gaps and verifies saved bytes afterward.
+Published/manual historical attachment flows remain available unchanged.
+No workflow claims draft creation completed package attachment.
+
+Implementation tests use a simulated GitHub API. Operational verification still
+requires an owner-authorized Actions preparation, CI approval if requested,
+owner review/merge, and finalization/attachment run after integration on main.
+
+## Prepare a version manually
+
+### Integrated changes awaiting the next release
+
+The distinct-address allocator, saved Fake Names/Redacted style with synthetic
+pixelated email-shaped decoy lettering matched to surrounding font/text color,
+font-scaled coarse cells and ASCII copy/fallback text, and refreshed
+English/Spanish screenshots are prepared together. Raw pre-composition PNGs
+are retained under each locale's `screenshots/LOCALE/raw/` directory, including
+the alternate redaction views. They are source material, not listing uploads.
+
+Local packages built before version selection retain the current manifest
+version and are development artifacts only. Do not upload them as a new release
+or reuse the existing version's tag. The release owner still needs to choose a
+new version and its version-specific notes before the steps below.
+
+The refreshed Firefox gallery does not match the immutable uploaded preview
+hashes in `amo/listing.json`. Those live IDs and receipt hashes are deliberately
+unchanged. AMO planning must remain blocked until an authorized gallery
+replacement is reconciled using the media procedure below. Passing tests use
+isolated simulated upload mappings; they do not prove that the real listing
+was updated. Do not copy fixture hashes into the live mapping.
+
+The approved set now has four frames per locale, including the three-look comparison.
+`amo/listing.json` retains all three live IDs and their original receipts unchanged.
+Its `pending_screenshots` field lists the four desired Firefox images and explicitly
+blocks automated planning before any old receipt paths are read.
+
+Edge screenshot upload is also unverified. The read-only check on 2026-12-29
+found no runs of the Edge publisher workflow, and the public listing could not
+be inspected sufficiently to verify its gallery. That does not rule out manual
+uploads. An owner must verify both locale galleries in Partner Center before
+closing the store-distribution part of #17. No store upload, submission or
+publication is part of this preparation.
+
+### Version selection and release checks
 
 1. Start from the approved commit. Change only `manifest.json`'s `version`.
 2. Run `npm --prefix scripts run stores` and `npm --prefix scripts run stores:check`.
@@ -135,7 +282,7 @@ Do not run `stores:capture`, `screenshot`, or `icons` merely to prepare a versio
 For actual artwork or runtime changes, review the relevant assets and source
 hashes instead of rebaselining them to bypass review.
 
-## Create and package the official release
+## Create and package the official release manually
 
 These commands are for the release owner, after merging the release PR. Replace
 `MERGED_COMMIT_SHA` with the exact merged commit, not the PR head. Use a clean
@@ -156,7 +303,9 @@ The workflow defaults to `contents: read`. The `resolve` job needs
 `contents: write` because [GitHub requires push access to discover draft releases](https://docs.github.com/en/rest/releases/releases#list-releases).
 It only reads release metadata and tag refs. The verifier stays read-only;
 the `upload` job retains `contents: write` and is the only job that mutates release
-assets. All checkouts use `persist-credentials: false`.
+assets. Resolution and upload use trusted workflow-revision tooling, while the
+read-only verifier checks out the exact tagged source. All checkouts use
+`persist-credentials: false`.
 
 The workflow attaches:
 
@@ -514,6 +663,17 @@ old preview in the Developer Hub, then commit the verified new ID/hash/position
 mapping and captions. Do not guess IDs or silently drop a live screenshot.
 Unexpected caption changes require reconciling the recorded fingerprint or
 canonical caption with the owner before syncing.
+
+For this four-image change, the owner must upload `firefox-01-result.png`,
+`firefox-02-styles.png`, `firefox-03-coverage.png`, and `firefox-04-controls.png`
+from `store-artwork/` in AMO Developer Hub. Remove the three superseded gallery
+images, put the four new images in that order, add the English and Spanish captions
+from the generated listing pack, save, and inspect the processed listing.
+Then record the actual returned preview IDs, zero-based positions, uploaded-file
+SHA-256 hashes and verified initial caption fingerprints in `screenshots`.
+Preserve the old receipts in repository history, and clear `pending_screenshots`
+only after that reconciliation. No IDs or upload receipts have been invented for
+the new images; no portal or API write is part of local preparation.
 
 AMO updates are **not transactional**. A new version with sources can be created
 before a later metadata request fails, or a partial media update can persist.

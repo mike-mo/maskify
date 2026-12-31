@@ -15,6 +15,7 @@ const {
 const { buildFirefox } = require('./firefox-package');
 const { makeArchive } = require('./extension-package');
 const { sourceHashes } = require('./store-assets');
+const { COMPOSED } = require('./release-screenshots');
 
 const ROOT = path.resolve(__dirname, '..');
 const COMMIT = 'a'.repeat(40);
@@ -41,13 +42,30 @@ function fixture(t, version = '1.3.0') {
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.copyFileSync(path.join(ROOT, ...file.split('/')), destination);
   }
-  if (version !== '1.3.0') {
-    const file = path.join(root, 'manifest.json');
-    const manifest = JSON.parse(fs.readFileSync(file));
-    manifest.version = version;
-    fs.writeFileSync(file, JSON.stringify(manifest));
+  // Model acknowledged uploads only inside the fake API fixture, never in the live receipt mapping.
+  editListing(root, listing => {
+    const previous = listing.screenshots;
+    listing.pending_screenshots = [];
+    listing.screenshots = COMPOSED.map((frame, index) => ({
+      file: `store-artwork/firefox-${frame.file}`,
+      id: 443842 + index, initial_position: index,
+      uploaded_sha256: null,
+      initial_caption_sha256: previous[index]?.initial_caption_sha256 ?? 'a'.repeat(64),
+    }));
+    for (const item of listing.screenshots) {
+      if (item.id !== null) {
+        item.uploaded_sha256 = createHash('sha256')
+          .update(fs.readFileSync(path.join(root, ...item.file.split('/')))).digest('hex');
+      }
+    }
+  });
+  const file = path.join(root, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(file));
+  manifest.version = version;
+  fs.writeFileSync(file, JSON.stringify(manifest));
+  if (!fs.existsSync(path.join(root, 'amo', 'versions', version))) {
     const destination = path.join(root, 'amo', 'versions', version);
-    fs.mkdirSync(destination);
+    fs.mkdirSync(destination, { recursive: true });
     fs.writeFileSync(path.join(destination, 'release-notes.txt'), `Changes in ${version}.`);
     fs.writeFileSync(path.join(destination, 'reviewer-notes.txt'), `Reviewer instructions for ${version}.`);
   }
@@ -60,6 +78,14 @@ function editListing(root, change) {
   change(listing);
   fs.writeFileSync(file, JSON.stringify(listing));
 }
+
+test('the changed canonical gallery blocks planning without altering live receipts', () => {
+  const listing = JSON.parse(fs.readFileSync(path.join(ROOT, 'amo', 'listing.json')));
+  assert.deepEqual(listing.screenshots.map(item => item.id), [443842, 443843, 443844]);
+  assert.deepEqual(listing.pending_screenshots, COMPOSED.map(frame => `store-artwork/firefox-${frame.file}`));
+  const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'))).version;
+  assert.throws(() => createPlan(ROOT, COMMIT, version), /AMO gallery reconciliation pending/);
+});
 
 function apiFixture(plan, { version = '1.3.0', status = 'public', existingSource = true } = {}) {
   const calls = [];
@@ -157,8 +183,8 @@ function apiFixture(plan, { version = '1.3.0', status = 'public', existingSource
   };
 }
 
-test('offline plan uses canonical bilingual copy, policy, license, ordered media and exact initial notes', () => {
-  const { plan, files } = createPlan(ROOT, COMMIT, '1.3.0');
+test('offline plan uses canonical bilingual copy, policy, license, ordered media and exact initial notes', t => {
+  const { plan, files } = createPlan(fixture(t), COMMIT, '1.3.0');
   assert.deepEqual(plan.addon, ADDON);
   assert.equal(plan.channel, 'listed');
   assert.deepEqual(plan.version_payload.compatibility, { firefox: { min: '140.0', max: '*' } });
@@ -168,7 +194,7 @@ test('offline plan uses canonical bilingual copy, policy, license, ordered media
   assert.deepEqual(plan.listing.support_email, { 'en-US': null, 'es-ES': null });
   assert.equal(plan.listing.is_experimental, false);
   assert.equal(plan.listing.requires_payment, false);
-  assert.deepEqual(plan.previews.map(item => item.id), [443842, 443843, 443844]);
+  assert.deepEqual(plan.previews.map(item => item.id), [443842, 443843, 443844, 443845]);
   assert.equal(plan.version_payload.custom_license.text['en-US'],
     fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8').replace(/\r\n/g, '\n').trimEnd());
   assert(plan.policy.privacy_policy['en-US'].endsWith(
@@ -177,7 +203,7 @@ test('offline plan uses canonical bilingual copy, policy, license, ordered media
   assert.deepEqual(Object.keys(plan.version_payload.release_notes), ['en-US']);
   assert.equal(plan.version_payload.release_notes['en-US'].split('\n')[0], 'Initial Firefox release of Maskify.');
   assert(plan.version_payload.approval_notes.includes('Initial Firefox release of Maskify 1.3.0.'));
-  assert.deepEqual(plan.previews.map(item => item.position), [0, 1, 2]);
+  assert.deepEqual(plan.previews.map(item => item.position), [0, 1, 2, 3]);
   for (const [index, preview] of plan.previews.entries()) {
     assert(files.get(preview.file));
     assert.equal(preview.position, index);
@@ -187,17 +213,18 @@ test('offline plan uses canonical bilingual copy, policy, license, ordered media
 });
 
 test('plans, package hashes and sources are deterministic; tampering and extra files fail closed', t => {
+  const root = fixture(t);
   const output = temp(t);
-  writePlan(ROOT, output, COMMIT, '1.3.0');
-  assert(verifyPlan(ROOT, output, COMMIT, '1.3.0'));
-  assert.throws(() => writePlan(ROOT, output, COMMIT, '1.3.0'), /output must be empty/);
-  assert.throws(() => verifyPlan(ROOT, output, 'b'.repeat(40), '1.3.0'), /immutable source/);
+  writePlan(root, output, COMMIT, '1.3.0');
+  assert(verifyPlan(root, output, COMMIT, '1.3.0'));
+  assert.throws(() => writePlan(root, output, COMMIT, '1.3.0'), /output must be empty/);
+  assert.throws(() => verifyPlan(root, output, 'b'.repeat(40), '1.3.0'), /immutable source/);
   const extra = path.join(output, 'unreviewed.json');
   fs.writeFileSync(extra, '{}');
-  assert.throws(() => verifyPlan(ROOT, output, COMMIT, '1.3.0'), /Unexpected or missing/);
+  assert.throws(() => verifyPlan(root, output, COMMIT, '1.3.0'), /Unexpected or missing/);
   fs.unlinkSync(extra);
   fs.appendFileSync(path.join(output, 'maskify-firefox-source.zip'), 'tampered');
-  assert.throws(() => verifyPlan(ROOT, output, COMMIT, '1.3.0'), /reviewed artifact differs/);
+  assert.throws(() => verifyPlan(root, output, COMMIT, '1.3.0'), /reviewed artifact differs/);
 });
 
 test('source mismatch cannot be hidden behind a valid ZIP or plan', () => {
@@ -209,25 +236,36 @@ test('source mismatch cannot be hidden behind a valid ZIP or plan', () => {
 });
 
 test('planning refuses CI artifacts from another commit or with mismatched source packages', t => {
-  const { plan, files } = createPlan(ROOT, COMMIT, '1.3.0');
+  const root = fixture(t);
+  const { plan, files } = createPlan(root, COMMIT, '1.3.0');
   const verified = temp(t);
   for (const [file, bytes] of files) fs.writeFileSync(path.join(verified, file), bytes);
   const provenance = path.join(verified, 'release-provenance.json');
   fs.writeFileSync(provenance, JSON.stringify({ commit: 'b'.repeat(40), version: plan.version }));
-  assert.throws(() => writePlan(ROOT, temp(t), COMMIT, '1.3.0', verified), /CI artifact commit differs/);
+  assert.throws(() => writePlan(root, temp(t), COMMIT, '1.3.0', verified), /CI artifact commit differs/);
   fs.writeFileSync(provenance, JSON.stringify({ commit: COMMIT, version: plan.version }));
   fs.appendFileSync(path.join(verified, 'maskify-firefox-source.zip'), 'tampered');
-  assert.throws(() => writePlan(ROOT, temp(t), COMMIT, '1.3.0', verified), /differs from CI-tested package/);
+  assert.throws(() => writePlan(root, temp(t), COMMIT, '1.3.0', verified), /differs from CI-tested package/);
 });
 
 test('new versions require their own notes and exact manifest version', t => {
-  const root = fixture(t, '1.3.1');
-  assert.equal(createPlan(root, COMMIT, '1.3.1').plan.version_payload.release_notes['en-US'], 'Changes in 1.3.1.');
-  assert.throws(() => createPlan(root, COMMIT, '1.3.0'), /differs from manifest/);
-  fs.unlinkSync(path.join(root, 'amo', 'versions', '1.3.1', 'reviewer-notes.txt'));
-  assert.throws(() => createPlan(root, COMMIT, '1.3.1'), /ENOENT/);
+  for (const version of ['1.3.1', '2.4.0']) {
+    const root = fixture(t, version);
+    assert.equal(createPlan(root, COMMIT, version).plan.version_payload.release_notes['en-US'], `Changes in ${version}.`);
+    assert.throws(() => createPlan(root, COMMIT, '1.3.0'), /differs from manifest/);
+    fs.unlinkSync(path.join(root, 'amo', 'versions', version, 'reviewer-notes.txt'));
+    assert.throws(() => createPlan(root, COMMIT, version), /ENOENT/);
+  }
+  assert.equal(createPlan(fixture(t), COMMIT, '1.3.0').plan.version, '1.3.0');
 });
 
+test('the prepared 1.4.0 release uses its real user and reviewer notes', t => {
+  const { plan } = createPlan(fixture(t, '1.4.0'), COMMIT, '1.4.0');
+  const notes = name => fs.readFileSync(path.join(ROOT, 'amo', 'versions', '1.4.0', name), 'utf8')
+    .replace(/\r\n/g, '\n').trim();
+  assert.equal(plan.version_payload.release_notes['en-US'], notes('release-notes.txt'));
+  assert.equal(plan.version_payload.approval_notes, notes('reviewer-notes.txt'));
+});
 test('unsupported fields, missing translations and changed existing images cannot be silently skipped', t => {
   const root = fixture(t);
   editListing(root, listing => { listing.unsupported_setting = true; });
@@ -237,6 +275,12 @@ test('unsupported fields, missing translations and changed existing images canno
   editListing(root, listing => { listing.locales['es-ES'] = 'es'; });
   fs.appendFileSync(path.join(root, 'store-artwork', 'firefox-01-result.png'), 'changed');
   assert.throws(() => createPlan(root, COMMIT, '1.3.0'), /approved artwork bytes differ/);
+});
+
+test('reviewed artwork cannot overwrite an immutable uploaded preview identity', t => {
+  const root = fixture(t);
+  editListing(root, listing => { listing.screenshots[0].uploaded_sha256 = '0'.repeat(64); });
+  assert.throws(() => createPlan(root, COMMIT, '1.3.0'), /AMO cannot replace an existing preview image/);
 });
 
 test('JWT is short-lived, signed with HS256, unique per request and never sent outside AMO', async () => {
@@ -279,8 +323,8 @@ test('transport errors fail explicitly without retries or leaking API secrets', 
   assert.equal(calls, 1);
 });
 
-test('auth check uses only GET and returns no privileged response fields', async () => {
-  const { plan } = createPlan(ROOT, COMMIT, '1.3.0');
+test('auth check uses only GET and returns no privileged response fields', async t => {
+  const { plan } = createPlan(fixture(t), COMMIT, '1.3.0');
   const api = apiFixture(plan);
   assert.deepEqual(await authCheck(plan, api.request), {
     authenticated_source_read: true, addon_id: ADDON.id, slug: ADDON.slug,
@@ -294,8 +338,8 @@ test('auth check uses only GET and returns no privileged response fields', async
   assert.equal(api.receipts.length, 0);
 });
 
-test('auth check rejects wrong identity and missing authenticated source access', async () => {
-  const { plan } = createPlan(ROOT, COMMIT, '1.3.0');
+test('auth check rejects wrong identity and missing authenticated source access', async t => {
+  const { plan } = createPlan(fixture(t), COMMIT, '1.3.0');
   for (const change of [
     api => { api.addon.guid = 'wrong'; },
     api => { api.versions[0].file.id = 1; },
@@ -358,21 +402,21 @@ test('image preflight validates immutable IDs, URLs and downloaded image bytes w
   assert.equal(calls, 1);
 });
 
-test('sync modifies bilingual metadata and existing captions, not package bytes or sources', async () => {
-  const bundle = createPlan(ROOT, COMMIT, '1.3.0');
+test('sync modifies bilingual metadata and existing captions, not package bytes or sources', async t => {
+  const bundle = createPlan(fixture(t), COMMIT, '1.3.0');
   const api = apiFixture(bundle.plan, { status: 'unreviewed' });
   api.setPackages(bundle.files);
   await applyPlan(bundle, 'sync', `maskify:sync:1.3.0:${COMMIT}`, api.request, api);
   assert.equal(api.calls.filter(call => call.method === 'POST').length, 0);
-  assert.equal(api.mutations.filter(call => call.endpoint.includes('previews/')).length, 3);
+  assert.equal(api.mutations.filter(call => call.endpoint.includes('previews/')).length, 4);
   assert(!api.mutations.some(call => call.payload?.has?.('source') || call.payload?.has?.('upload')));
   assert.equal(api.receipts.at(-1).stage, 'complete');
-  assert.equal(api.imageChecks.length, 6);
+  assert.equal(api.imageChecks.length, 8);
   assert.deepEqual(api.versions[0].compatibility, { firefox: { min: '140.0', max: '*' } });
 });
 
-test('readback rejects changed Firefox minimum, maximum or platform instead of reporting success', async () => {
-  const bundle = createPlan(ROOT, COMMIT, '1.3.0');
+test('readback rejects changed Firefox minimum, maximum or platform instead of reporting success', async t => {
+  const bundle = createPlan(fixture(t), COMMIT, '1.3.0');
   for (const compatibility of [
     { firefox: { min: '109.0', max: '*' } },
     { firefox: { min: '140.0', max: '150.0' } },
@@ -392,8 +436,8 @@ test('readback rejects changed Firefox minimum, maximum or platform instead of r
   }
 });
 
-test('all duplicate, identity, media drift, and missing-source failures happen before mutations', async () => {
-  const bundle = createPlan(ROOT, COMMIT, '1.3.0');
+test('all duplicate, identity, media drift, and missing-source failures happen before mutations', async t => {
+  const bundle = createPlan(fixture(t), COMMIT, '1.3.0');
   const scenarios = [
     { mode: 'publish', alter: () => {}, error: /already exists/ },
     { mode: 'sync', alter: api => { api.addon.guid = '@another-addon'; }, error: /identity differs/ },
@@ -479,10 +523,10 @@ test('partial metadata failure leaves a version/source receipt and never retries
 test('known preview images are never reuploaded; explicitly new ones return IDs in durable receipts', async t => {
   const root = fixture(t);
   editListing(root, listing => {
-    listing.screenshots[2].id = null;
-    listing.screenshots[2].initial_position = null;
-    listing.screenshots[2].uploaded_sha256 = null;
-    listing.screenshots[2].initial_caption_sha256 = null;
+    listing.screenshots.at(-1).id = null;
+    listing.screenshots.at(-1).initial_position = null;
+    listing.screenshots.at(-1).uploaded_sha256 = null;
+    listing.screenshots.at(-1).initial_caption_sha256 = null;
   });
   const bundle = createPlan(root, COMMIT, '1.3.0');
   const api = apiFixture(bundle.plan);
@@ -497,7 +541,7 @@ test('known preview images are never reuploaded; explicitly new ones return IDs 
 test('a newly created preview can be adopted after its separate caption update fails', async t => {
   const root = fixture(t);
   editListing(root, listing => {
-    Object.assign(listing.screenshots[2], {
+    Object.assign(listing.screenshots.at(-1), {
       id: null, initial_position: null, uploaded_sha256: null, initial_caption_sha256: null,
     });
   });
@@ -510,7 +554,7 @@ test('a newly created preview can be adopted after its separate caption update f
   await assert.rejects(applyPlan(bundle, 'sync', `maskify:sync:1.3.0:${COMMIT}`, request, api), /Caption update failed/);
   const created = api.receipts.find(event => event.stage === 'preview-created');
   editListing(root, listing => {
-    Object.assign(listing.screenshots[2], {
+    Object.assign(listing.screenshots.at(-1), {
       id: created.id, initial_position: created.initial_position,
       uploaded_sha256: created.uploaded_sha256, initial_caption_sha256: created.initial_caption_sha256,
     });

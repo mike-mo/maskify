@@ -84,7 +84,10 @@ function verifyBundle(directory, tag, commit) {
   const expected = [
     'maskify.zip', 'maskify-firefox.zip', 'maskify-firefox-source.zip',
     'maskify300x300.png', 'maskify-edge-assets.zip', 'maskify-chrome-assets.zip',
-    'maskify-firefox-assets.zip', 'screenshots.zip', 'en-01-result.png', 'en-02-coverage.png', 'en-03-controls.png',
+    'maskify-firefox-assets.zip', 'screenshots.zip', 'en-01-result.png',
+    ...(provenance.files.some(file => file.name === 'en-02-styles.png')
+      ? ['en-02-styles.png', 'en-03-coverage.png', 'en-04-controls.png']
+      : ['en-02-coverage.png', 'en-03-controls.png']),
   ];
   assert.deepEqual(provenance.files.map(file => file.name).sort(), expected.sort(), 'Incomplete release inventory');
   const files = new Map();

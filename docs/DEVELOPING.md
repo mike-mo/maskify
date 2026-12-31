@@ -22,6 +22,59 @@ language. The script adds any enabled formatting options: a random number,
 an underscore and random initial, and the `***` marker. It uses your chosen
 domain or the `example.com` default.
 
+The saved `maskingStyle` defaults to `fakeNames`. With `redacted`, each original
+address becomes the ASCII placeholder `########`. Rich HTML text uses an inline
+`maskify-redaction` element with independent pixelated decoy lettering;
+plain fields, editable content, foreign namespaces, link destinations and titles
+use hashes only. The shared `data/redaction.js` helper also renders the popup
+preview. Tiles contain no original email, data attributes or accessible labels.
+Web Crypto generates 10 nonsense characters without any address input. A fixed
+four-character local part, three-character domain and three-character suffix
+separated by one `@` and one dot form the approved 12-character email-shaped decoy.
+Ephemeral canvases render that decoy using the original parent's computed font
+family, size, weight and style. Vertical metrics come from a fixed alphabet;
+horizontal bounds use only the generated decoy's advance and ink, including italic
+overhang. After downsampling, unused columns are trimmed to one clear cell on
+each side. No original address or its length enters measurement. The baseline
+stays aligned with adjacent text.
+Downsampling uses cells rounded to one quarter of the font size, at least 2px,
+with the approved variant C contrast. Normal 16px text keeps 4px cells; large
+display text increases cell size rather than revealing finer dummy glyph details.
+Hard-stop CSS rows upscale those cells without interpolation or image URLs
+that a page's Content Security Policy could block. Transparent cells keep a
+text-like silhouette. CSS color-mix combines the parent's exact computed text
+color (including alpha) with transparent according to synthetic stroke coverage;
+ancestor opacity still composites normally without being multiplied twice.
+Only synthetic pixels are sampled, never original glyphs or their dimensions.
+Decoy strings and canvases are not retained in the DOM. Each inserted pattern
+stays stable on hover and reflow. Unavailable canvas contexts or SecurityError
+produce a logged, visible ASCII fallback; unrelated errors are not swallowed.
+Selection naturally returns hashes without intercepting clipboard events.
+Native hash text uses font-metric line height and canvas-aligned top padding.
+Its left padding and tracking follow only the synthetic ink bounds; measuring the
+fixed ASCII placeholder aligns the eight native characters with the twelve-character
+decoy without changing the font. Native caret advances follow that span, but selection
+height and hash shapes remain browser/font-dependent rather than matching pixel cells.
+Inline important styles isolate normal host rules; forced-colors mode uses
+visible placeholder text. Deliberately hostile page CSS can still interfere.
+Widths follow the independent decoy rather than a fixed per-font reservation;
+they remain unrelated to email length but can change layout. Font and color are captured at insertion; later theme/font changes are
+not tracked. Unrenderable tiny fonts also get the logged ASCII fallback.
+Fake-name options stay saved and are disabled in the popup for this style.
+
+Only matched text nodes are replaced; existing parent elements and their event
+handlers survive. Generated elements are tracked in a WeakSet and excluded
+from later actions. Scripts, styles, templates, noscript and the extension toast
+are excluded from text processing. This does not add dynamic or iframe masking.
+
+In Fake Names mode, each format pool is sampled without replacement. Exhausting the preferred pool
+adds an initial, then a number if not already enabled; enabled options are never
+removed. The last finite pool contains names, 26 initials and numbers 1 through
+99. Beyond it, a numbered `***` fallback stays distinct instead of using the
+marker alone as an exhaustion signal. Emitted addresses remain reserved for the
+content script's lifetime, so later activations cannot reuse an existing mask.
+Available pool draws and original-to-mask mappings reset each action.
+
 Repeated addresses share a replacement within that action. The mapping is not
 saved across pages or reloads. Already-maskified addresses are left unchanged
 on later activations, including those in the tab title.
@@ -70,10 +123,18 @@ with deployment enabled explicitly when needed.
 
 ## Store screenshots
 
-The [screenshot gallery](../screenshots/index.html) contains three 1280 x 800 PNGs
-in each of English and Spanish: the before/after result, masking coverage and
+The [screenshot gallery](../screenshots/index.html) contains four 1280 x 800 PNGs
+in each of English and Spanish: the before/after result, three replacement looks, masking coverage and
 format controls. Final images are tracked under `screenshots/en/` and
-`screenshots/es/`. The [creative brief](store-assets.md#screenshot-creative-brief)
+`screenshots/es/`. Raw pre-composition PNGs are also tracked in each locale's
+`raw/` directory: `before`, `after`, `summary`, `link`, `fields`, `popup`,
+`redactedPopup`, `redacted`, `realistic`, `marked` and `pixelated`. Retain these alongside the final images and
+editable sources on each refresh. The redaction captures document the alternate
+style; the second store composition shows realistic, marked and pixelated output.
+Capture-only fixtures preserve the reviewed fake names and synthetic pixel patterns
+without changing runtime randomness. They run only in the temporary capture extension.
+Raw captures are source material, not store upload or release screenshot assets.
+The [creative brief](store-assets.md#screenshot-creative-brief)
 explains the copy and compositions.
 
 After setup, run from the repository root:
@@ -105,7 +166,7 @@ dimensions, clipping and separation between composition blocks. Tests also
 cover release asset selection, including older tags that produce `popup.png`
 and `testpage.png`. Modern releases package the approved localized set without
 recapturing images. English images are also attached for optional release-note
-use; see [the release procedure](RELEASING.md#create-and-package-the-official-release).
+use; see [the release procedure](RELEASING.md#create-and-package-the-official-release-manually).
 
 ## Brand assets
 
