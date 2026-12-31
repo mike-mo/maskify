@@ -1,15 +1,17 @@
 'use strict';
 
-// Captures the real extension locally, then composes three 1280x800 images per locale.
+// Captures the real extension locally, then composes four 1280x800 images per locale.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const copy = require('./copy');
-const { demoHtml, compositionHtml } = require('./templates');
+const { demoHtml, stylesDemoHtml, compositionHtml } = require('./templates');
 const { startServer } = require('./server');
 const { COMPOSED } = require('./release-screenshots');
+const { runtimeFiles } = require('./extension-package');
+const { captureFixtureSource } = require('./capture-fixture');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'screenshots');
@@ -43,6 +45,8 @@ async function startCaptureServer() {
       `/${name}.css`, ['text/css; charset=utf-8', fs.readFileSync(path.join(__dirname, `${name}.css`))],
     ]),
     ...LANGS.map(lang => [`/demo/${lang}`, ['text/html; charset=utf-8', Buffer.from(demoHtml(lang))]]),
+    ...LANGS.flatMap(lang => ['realistic', 'marked', 'pixelated'].map(mode =>
+      [`/styles/${lang}/${mode}`, ['text/html; charset=utf-8', Buffer.from(stylesDemoHtml(lang, mode))]])),
   ]);
   return startServer(routes);
 }
@@ -50,6 +54,7 @@ async function startCaptureServer() {
 async function waitForAssets(page, requireManrope = false) {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForFunction(() => [...document.images].every(image => image.complete && image.naturalWidth > 0));
+  await page.evaluate(() => Promise.all([...document.images].map(image => image.decode())));
   if (requireManrope) {
     assert(await page.evaluate(() => [...document.fonts].some(font => font.family === 'Manrope' && font.status === 'loaded')),
       'The bundled Manrope font must load before capture');
@@ -77,7 +82,7 @@ async function captureElement(page, selector) {
 
 async function assertCompositionSpacing(page) {
   const collisions = await page.evaluate(() => {
-    const selectors = ['.brand', '.intro', '.comparison', '.coverage-grid', '.action', '.marker-note', '.popup', 'footer'];
+    const selectors = ['.brand', '.intro', '.comparison', '.styles-grid', '.coverage-grid', '.action', '.marker-note', '.popup', 'footer'];
     const boxes = selectors.flatMap(selector => {
       const node = document.querySelector(selector);
       return node ? [{ selector, box: node.getBoundingClientRect() }] : [];
@@ -108,6 +113,20 @@ async function openPopup(context, extensionId, lang) {
   return popup;
 }
 
+async function configurePopup(popup, { style = 'fakeNames', number = true, marker = true } = {}) {
+  await popup.locator('#maskingStyle').selectOption('fakeNames');
+  await popup.locator('#domainInput').fill('example.com');
+  await popup.locator('#addNumber').setChecked(number);
+  await popup.locator('#addLastInitial').setChecked(false);
+  await popup.locator('#showAsterisk').setChecked(marker);
+  await popup.locator('#maskingStyle').selectOption(style);
+  await popup.waitForFunction(async expected => {
+    const saved = await chrome.storage.sync.get(null);
+    return saved.maskingStyle === expected.style && saved.domain === 'example.com' &&
+      saved.addNumber === expected.number && saved.addLastInitial === false && saved.showAsterisk === expected.marker;
+  }, { style, number, marker });
+}
+
 async function captureSources(context, extensionId, lang, origin) {
   const page = await context.newPage();
   await page.goto(`${origin}/demo/${lang}`);
@@ -117,6 +136,7 @@ async function captureSources(context, extensionId, lang, origin) {
   const before = await captureElement(page, '#directory');
 
   const popup = await openPopup(context, extensionId, lang);
+  await configurePopup(popup);
   await page.bringToFront();
   // The actual popup queries the active tab. Keep the fixture active when clicking its button.
   await popup.locator('#sendmessageid').click();
@@ -130,6 +150,10 @@ async function captureSources(context, extensionId, lang, origin) {
     assert.match(maskedEmails[i], /^[a-z]+\d+\*\*\*@example\.com$/);
   }
   assert.equal(maskedEmails[0], maskedEmails[2], 'Repeated addresses must have consistent replacements');
+  assert.deepEqual(maskedEmails, lang === 'es'
+    ? ['luisa96***@example.com', 'javier23***@example.com', 'luisa96***@example.com']
+    : ['jade47***@example.com', 'ivan84***@example.com', 'jade47***@example.com'],
+  'Capture-only allocator fixtures must preserve main sample addresses');
   assert.deepEqual(await page.locator('[data-stable]').allTextContents(), stableBefore, 'Non-email content must remain unchanged');
   assert.equal(await page.locator('#summary-email').textContent(), maskedEmails[0]);
   assert.equal(await page.locator('#contact-link').textContent(), maskedEmails[0]);
@@ -177,19 +201,76 @@ async function captureSources(context, extensionId, lang, origin) {
   if (!redactedControls.isClosed()) await redactedControls.close();
   images.redacted = await captureElement(redacted, '#directory');
   await redacted.close();
+  for (const mode of ['realistic', 'marked', 'pixelated']) {
+    const sample = await context.newPage();
+    await sample.goto(`${origin}/styles/${lang}/${mode}`);
+    await waitForAssets(sample, true);
+    const settings = await openPopup(context, extensionId, lang);
+    await configurePopup(settings, { style: mode === 'pixelated' ? 'redacted' : 'fakeNames',
+      number: mode !== 'realistic', marker: mode !== 'realistic' });
+    await sample.bringToFront();
+    await settings.locator('#sendmessageid').evaluate(button => button.click());
+    await sample.waitForFunction(() => [...document.querySelectorAll('.style-email')]
+      .every(node => !node.textContent.includes('team.example')));
+    await sample.waitForSelector('#maskify-toast', { state: 'detached' });
+    if (!settings.isClosed()) await settings.close();
+    if (mode === 'pixelated') {
+      await sample.evaluate(() => {
+        for (const host of document.querySelectorAll('.style-email')) {
+          const tile = host.querySelector('maskify-redaction');
+          if (!tile || tile.textContent !== '########') throw new Error('Missing captured pixelated placeholder');
+          const marker = document.createElement('span');
+          marker.className = 'style-baseline';
+          const layer = document.createElement('span');
+          layer.className = 'style-layer';
+          layer.append(tile);
+          host.style.width = '100%';
+          host.style.height = '31.25px';
+          host.replaceChildren(marker, layer);
+          layer.style.top = `${marker.getBoundingClientRect().top - host.getBoundingClientRect().top -
+            parseFloat(tile.style.height) - parseFloat(tile.style.verticalAlign)}px`;
+          layer.style.left = `${-parseFloat(tile.style.paddingLeft)}px`;
+        }
+      });
+    }
+    const values = await sample.locator('.style-email').allTextContents();
+    assert.equal(values[0], values[2]);
+    assert(values.every(value => mode === 'pixelated' ? value === '########'
+      : mode === 'marked' ? /\d+\*\*\*@example\.com$/.test(value) : /^[a-z]+@example\.com$/.test(value)));
+    images[mode] = await captureElement(sample, '#style-panel');
+    await sample.close();
+  }
   return images;
 }
 
 async function withLocaleCapture(lang, origin, deviceScaleFactor, consume) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'maskify-capture-'));
+  const extension = path.join(profile, 'extension');
   let context;
   try {
+    for (const file of runtimeFiles(ROOT)) {
+      const destination = path.join(extension, ...file.split('/'));
+      fs.mkdirSync(path.dirname(destination), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, ...file.split('/')), destination);
+    }
+    const manifestPath = path.join(extension, 'manifest.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath));
+    const scripts = manifest.content_scripts[0].js;
+    scripts.splice(scripts.indexOf('content-scripts/content.js'), 0, 'data/capture-fixture.js');
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+    fs.writeFileSync(path.join(extension, 'data', 'capture-fixture.js'), captureFixtureSource());
+    fs.writeFileSync(path.join(extension, 'data', 'capture-pixels.js'), captureFixtureSource(true));
+    const popupPath = path.join(extension, 'popup', 'popup.html');
+    const popupHtml = fs.readFileSync(popupPath, 'utf8');
+    assert(popupHtml.includes('<script src="popup.js"></script>'), 'Missing popup script insertion point');
+    fs.writeFileSync(popupPath, popupHtml.replace('<script src="popup.js"></script>',
+      '<script src="../data/capture-pixels.js"></script><script src="popup.js"></script>'));
     context = await chromium.launchPersistentContext(profile, {
       channel: 'chromium',
       headless: process.env.MASKIFY_HEADED !== '1',
       args: [
-        `--disable-extensions-except=${ROOT}`,
-        `--load-extension=${ROOT}`,
+        `--disable-extensions-except=${extension}`,
+        `--load-extension=${extension}`,
         `--lang=${normalizeChromiumLangTag(lang)}`,
       ],
       locale: normalizeChromiumLangTag(lang),
@@ -268,6 +349,10 @@ async function run() {
       fs.mkdirSync(path.dirname(path.join(destination, name)), { recursive: true });
       fs.writeFileSync(path.join(destination, name), buffer);
       console.log(`  ${lang}/${name}`);
+    }
+    for (const obsolete of ['02-coverage.png', '03-controls.png']) {
+      const file = path.join(destination, obsolete);
+      if (fs.existsSync(file)) fs.unlinkSync(file);
     }
   }
   console.log(`Saved ${LANGS.length * FRAMES.length} composed images at 1280x800 and their raw source captures to ${OUT}`);

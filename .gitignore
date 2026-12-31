@@ -4,6 +4,7 @@ dist/
 scripts/node_modules/
 screenshots/**/*.png
 !screenshots/**/01-result.png
-!screenshots/**/02-coverage.png
-!screenshots/**/03-controls.png
+!screenshots/**/02-styles.png
+!screenshots/**/03-coverage.png
+!screenshots/**/04-controls.png
 !screenshots/*/raw/*.png

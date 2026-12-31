@@ -123,14 +123,16 @@ with deployment enabled explicitly when needed.
 
 ## Store screenshots
 
-The [screenshot gallery](../screenshots/index.html) contains three 1280 x 800 PNGs
-in each of English and Spanish: the before/after result, masking coverage and
+The [screenshot gallery](../screenshots/index.html) contains four 1280 x 800 PNGs
+in each of English and Spanish: the before/after result, three replacement looks, masking coverage and
 format controls. Final images are tracked under `screenshots/en/` and
 `screenshots/es/`. Raw pre-composition PNGs are also tracked in each locale's
 `raw/` directory: `before`, `after`, `summary`, `link`, `fields`, `popup`,
-`redactedPopup` and `redacted`. Retain these alongside the final images and
+`redactedPopup`, `redacted`, `realistic`, `marked` and `pixelated`. Retain these alongside the final images and
 editable sources on each refresh. The redaction captures document the alternate
-style even though the three store compositions illustrate the default.
+style; the second store composition shows realistic, marked and pixelated output.
+Capture-only fixtures preserve the reviewed fake names and synthetic pixel patterns
+without changing runtime randomness. They run only in the temporary capture extension.
 Raw captures are source material, not store upload or release screenshot assets.
 The [creative brief](store-assets.md#screenshot-creative-brief)
 explains the copy and compositions.

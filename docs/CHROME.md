@@ -74,7 +74,7 @@ is performed by these commands.
 3. Run `npm --prefix scripts run stores` to generate the listing pack under
    `dist/store-assets`, or download the **store-listings** CI artifact.
    Use `dist/store-assets/chrome/en` and `dist/store-assets/chrome/es` for the English and
-   Spanish descriptions and screenshots. Each locale has three approved
+   Spanish descriptions and screenshots. Each locale has four approved
    1280 x 800 PNGs. Use `icon-128.png` for the listing icon. Supply the included
    440 x 280 promotional tile and, optionally, the 1400 x 560 marquee.
    Both promotional images are optional. The small tile is recommended because

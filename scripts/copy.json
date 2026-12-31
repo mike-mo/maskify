@@ -13,6 +13,13 @@
       "action": "Open Maskify and click",
       "button": "Mask Emails"
     },
+    "styles": {
+      "headline": ["Three ways to hide", "email addresses."],
+      "description": "Choose realistic replacements, marked replacements, or pixelated text.",
+      "titles": ["Realistic", "Marked", "Pixelated"],
+      "settings": ["Fake Names", "Fake Names with ***", "Redacted"],
+      "lines": ["Looks like a real address.", "Shows it was replaced.", "Clearly hidden."]
+    },
     "coverage": {
       "headline": ["Email links and", "form fields, too."],
       "description": "Choose Mask Emails to replace addresses in all three places.",
@@ -64,6 +71,13 @@
       "consistency": "La misma dirección recibe el mismo reemplazo.",
       "action": "Abre Maskify y pulsa",
       "button": "Enmascarar correos"
+    },
+    "styles": {
+      "headline": ["Tres formas de ocultar", "correos electrónicos."],
+      "description": "Elige direcciones realistas, sustituciones marcadas o texto pixelado.",
+      "titles": ["Realista", "Marcado", "Pixelado"],
+      "settings": ["Nombres ficticios", "Nombres ficticios con ***", "Censurado"],
+      "lines": ["Parece una dirección real.", "Indica que se ha sustituido.", "Se ve que está oculto."]
     },
     "coverage": {
       "headline": ["También en enlaces", "y formularios."],

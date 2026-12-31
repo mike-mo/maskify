@@ -55,8 +55,14 @@ function createPlan(root, commit, version) {
   const config = JSON.parse(read(root, 'amo/listing.json'));
   keys(config, ['schema_version', 'addon', 'default_locale', 'locales', 'categories', 'tags',
     'is_experimental', 'requires_payment', 'support_email', 'privacy_policy_file', 'privacy_policy_suffix',
-    'custom_license', 'icon_file', 'screenshots', 'initial_submission'], 'AMO listing');
+    'custom_license', 'icon_file', 'screenshots', 'initial_submission',
+    ...(Object.hasOwn(config, 'pending_screenshots') ? ['pending_screenshots'] : [])], 'AMO listing');
   assert.equal(config.schema_version, 1);
+  if (Object.hasOwn(config, 'pending_screenshots')) {
+    assert(Array.isArray(config.pending_screenshots), 'Invalid pending AMO gallery');
+    assert.equal(config.pending_screenshots.length, 0,
+      'AMO gallery reconciliation pending: upload the approved four images in Developer Hub, record verified IDs and fingerprints, then clear pending_screenshots');
+  }
   assert.deepEqual(config.addon, ADDON, 'Refusing to target another AMO listing');
   assert.equal(config.default_locale, 'en-US');
   assert.deepEqual(Object.keys(config.locales), LOCALES, 'Both submitted locales must be present in order');

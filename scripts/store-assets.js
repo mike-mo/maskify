@@ -62,7 +62,7 @@ function listingPaths(root = ROOT) {
 function artworkSources(root = ROOT) {
   const files = [...new Set([
     ...runtimeFiles(root), 'icons/maskify.svg', 'icons/maskify300x300.png',
-    'scripts/copy.json', 'scripts/screenshot.js', 'scripts/templates.js',
+    'scripts/copy.json', 'scripts/screenshot.js', 'scripts/capture-fixture.js', 'scripts/templates.js',
     'scripts/demo.css', 'scripts/composition.css', 'scripts/assets/Manrope.ttf',
     'scripts/store-templates.js', 'scripts/store-compositions.css',
     ...LANGS.flatMap(lang => COMPOSED.map(frame => `screenshots/${lang}/${frame.file}`)),
@@ -400,6 +400,10 @@ async function captureArtwork() {
     const destination = diskPath(ROOT, file);
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.writeFileSync(destination, data);
+  }
+  for (const obsolete of ['firefox-02-coverage.png', 'firefox-03-controls.png']) {
+    const file = diskPath(ROOT, `store-artwork/${obsolete}`);
+    if (fs.existsSync(file)) fs.unlinkSync(file);
   }
   writeArtworkApproval();
   writeStoreAssets();

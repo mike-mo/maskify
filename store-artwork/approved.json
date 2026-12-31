@@ -10,7 +10,7 @@
     "data/domain-utils.js": "15d4afd0c4afbc8d5d92bd0d42dbd72b6b6397ff8156e62cc6b653b4c8ab566a",
     "data/names-en.js": "cf0131bbf3b5b58bf143fb046afdd630873183a81e370b53ab608792038581f6",
     "data/names-es.js": "81578922822dd967af86ba9b4b3fbf3a99fb4f1fad9c2cfbab9b4d15faf49494",
-    "data/redaction.js": "614d8abb26143527e023b19226f078d35e9b111406201c4c720a288000b74964",
+    "data/redaction.js": "7b53f8f7d43168a0b86b133d85d37add9cd0dd6f6fbead5b3f5dcb38e83d55b4",
     "icons/maskify.svg": "d548d9162a3c7f4946452cb2c345eff7fdb42f810f66c9b7e9dcf02167d84744",
     "icons/maskify128x128.png": "6615647ea7efcc7851dec80c00bfaadd273d2e87715830ed069418b074384187",
     "icons/maskify16x16.png": "bec82c9284578c014bb109c84f3e05ab11bd18344ed75adf0c6958c22f6773f7",
@@ -20,20 +20,23 @@
     "manifest.json": "53bb13ce079d5a2e183f211bbb643cf05fe7983889c676c902c523e61d579192",
     "popup/popup.html": "4319c16e3ceeb93f05bf16b8424cd28b8c938db4980005a5bc3e43444b159cf8",
     "popup/popup.js": "b97fd02dd9d67af78d024b003fef2da06c4b4c76d4ed6e89b28b4bfe68306cb7",
-    "screenshots/en/01-result.png": "df351f2f7133fb7e915015b34f6e19e3a208e1d3a34f0e66303a1d2a7123d990",
-    "screenshots/en/02-coverage.png": "c194379cbb583795bdded30ce01da112696d101b2af543a34c7fbbe1398ac145",
-    "screenshots/en/03-controls.png": "982c4f8ba7e6c5e9cc0200ac80741040646152c890754314cad06a5100bf48e5",
-    "screenshots/es/01-result.png": "8cbc603365bf3d2e0f5dd80c7b300e9f2322d7b77a4a89a4d9ef9ed150a7f468",
-    "screenshots/es/02-coverage.png": "b1fffc52a57f0eda5811f953916a4de38f32ecbbaeffc42d740de871808a4804",
-    "screenshots/es/03-controls.png": "0688dad544f053832d9930c947d08a0e1fb8f596928d891974909b87f1e5b6bf",
+    "screenshots/en/01-result.png": "42ac887d5e9bb8c2d172663103bb9335a2d992cca9db1aedd607cb880c3274fb",
+    "screenshots/en/02-styles.png": "5e3a3c06c9ec9fdb805de8a54519b8e45cd34f83bd04c91d6289ae0f2bf5696a",
+    "screenshots/en/03-coverage.png": "1ddf841d4c69b6af75c9cc87ce35653960b4664e66f6963a245dacf47a22209b",
+    "screenshots/en/04-controls.png": "6fcb97fd2fe5bf879c065d1afec3af6344cdabc06269860a6aaeced97ca7c1bb",
+    "screenshots/es/01-result.png": "cbb66cf01cef4b69cb1e60fda4ebb02a0e12d5b7078492c90f75bc01ac3a2554",
+    "screenshots/es/02-styles.png": "6188208c5f7b64e5fef0bc1cd271c12a92cacaf4f991e4b724565ea1e2ef3e74",
+    "screenshots/es/03-coverage.png": "acc90d063b41f48fa15536a86e8ae5a283a0adfd931dd58be1624ccf86575c70",
+    "screenshots/es/04-controls.png": "d9ce5518ae1b97166e040a2617a9905ce9f4339ece4e30313f6b8327f9d58ec5",
     "scripts/assets/Manrope.ttf": "d0639be45d0af36e798172419d7bd173c4bd4f29e2b76cbb69db1d11bf8b0a40",
-    "scripts/composition.css": "94993e508bf7273241bb52ca836c0e21cde40e419a7dfa8f8aae5f0ef8dd32b0",
-    "scripts/copy.json": "efd3a0efadf1fcadbdc52fccf652878aa4556ad5a27651d922cbc8ea77d63a54",
+    "scripts/capture-fixture.js": "13a5c0a6129496ab50e591528bdca73442578be279389830a1d8726b4e032d07",
+    "scripts/composition.css": "455d036ef4080ec3f06ce50cc13e65fe383e70f4c37cad6efc43f95929ce6d2b",
+    "scripts/copy.json": "3a38b6b7c5e9fb347f3b1aceabf53f231af206b3da6540251a180f596b7b1c8c",
     "scripts/demo.css": "5327946872251e9d20da4eb778a43356013579c412c3760744a7e60762f062ba",
-    "scripts/screenshot.js": "f75853cd450dfaef09484274b29c1210cf96b0293348a2fe5f354ab05b1b5d43",
-    "scripts/store-compositions.css": "58bf29c33c98839a5f06c51c1ac0c0525cd5d7bd3c6a73812e5eeca8bf9d0779",
-    "scripts/store-templates.js": "d69b10cb132a8c0dc0bb503412991b77d662fbe6a69dcfe1d0330b4b49f77592",
-    "scripts/templates.js": "40fed473e65ad8be753835fbed4e7910783c895f1f0c65fb2c1bfc1f23ffa269"
+    "scripts/screenshot.js": "e1d9879eeeac2c68fdf0727af84ec1204a82fefd11be0df9262ba53d732ae08c",
+    "scripts/store-compositions.css": "4c718cefd806c86d3f507f235ba648d8b3d0aa1eba5a192ab135c8323eb7a1ad",
+    "scripts/store-templates.js": "802974b5f90c3f31ad7292b63b7ebbca663ccd40fed9531013fc85b5c3c1ed83",
+    "scripts/templates.js": "b03ac65da4f9f26fba57887307dd8bf5dec18b970ed86db496f11aeb9f17fb7f"
   },
   "files": [
     {
@@ -48,33 +51,43 @@
     },
     {
       "file": "screenshots/en/01-result.png",
-      "bytes": 120344,
-      "sha256": "df351f2f7133fb7e915015b34f6e19e3a208e1d3a34f0e66303a1d2a7123d990"
+      "bytes": 119632,
+      "sha256": "42ac887d5e9bb8c2d172663103bb9335a2d992cca9db1aedd607cb880c3274fb"
     },
     {
-      "file": "screenshots/en/02-coverage.png",
-      "bytes": 115103,
-      "sha256": "c194379cbb583795bdded30ce01da112696d101b2af543a34c7fbbe1398ac145"
+      "file": "screenshots/en/02-styles.png",
+      "bytes": 94488,
+      "sha256": "5e3a3c06c9ec9fdb805de8a54519b8e45cd34f83bd04c91d6289ae0f2bf5696a"
     },
     {
-      "file": "screenshots/en/03-controls.png",
-      "bytes": 108020,
-      "sha256": "982c4f8ba7e6c5e9cc0200ac80741040646152c890754314cad06a5100bf48e5"
+      "file": "screenshots/en/03-coverage.png",
+      "bytes": 115320,
+      "sha256": "1ddf841d4c69b6af75c9cc87ce35653960b4664e66f6963a245dacf47a22209b"
+    },
+    {
+      "file": "screenshots/en/04-controls.png",
+      "bytes": 108114,
+      "sha256": "6fcb97fd2fe5bf879c065d1afec3af6344cdabc06269860a6aaeced97ca7c1bb"
     },
     {
       "file": "screenshots/es/01-result.png",
-      "bytes": 129338,
-      "sha256": "8cbc603365bf3d2e0f5dd80c7b300e9f2322d7b77a4a89a4d9ef9ed150a7f468"
+      "bytes": 130050,
+      "sha256": "cbb66cf01cef4b69cb1e60fda4ebb02a0e12d5b7078492c90f75bc01ac3a2554"
     },
     {
-      "file": "screenshots/es/02-coverage.png",
-      "bytes": 130190,
-      "sha256": "b1fffc52a57f0eda5811f953916a4de38f32ecbbaeffc42d740de871808a4804"
+      "file": "screenshots/es/02-styles.png",
+      "bytes": 102271,
+      "sha256": "6188208c5f7b64e5fef0bc1cd271c12a92cacaf4f991e4b724565ea1e2ef3e74"
     },
     {
-      "file": "screenshots/es/03-controls.png",
-      "bytes": 119251,
-      "sha256": "0688dad544f053832d9930c947d08a0e1fb8f596928d891974909b87f1e5b6bf"
+      "file": "screenshots/es/03-coverage.png",
+      "bytes": 130953,
+      "sha256": "acc90d063b41f48fa15536a86e8ae5a283a0adfd931dd58be1624ccf86575c70"
+    },
+    {
+      "file": "screenshots/es/04-controls.png",
+      "bytes": 119379,
+      "sha256": "d9ce5518ae1b97166e040a2617a9905ce9f4339ece4e30313f6b8327f9d58ec5"
     },
     {
       "file": "store-artwork/chrome-icon-128.png",
@@ -83,16 +96,21 @@
     },
     {
       "file": "store-artwork/firefox-01-result.png",
-      "bytes": 190489,
-      "sha256": "6231a2abd08e7b2ed6bc9b9730366ba8b3b681a20e86e344c451d9acb90acaa5"
+      "bytes": 188147,
+      "sha256": "d63eea9a412137f9c8934c9e4aadc31e50778e9a10c2869ca828a7721edb8fca"
     },
     {
-      "file": "store-artwork/firefox-02-coverage.png",
-      "bytes": 162395,
-      "sha256": "b79c4f8c32590a2ca0ffe8eae56016999190300e00b0400a64a0fb6947c6267c"
+      "file": "store-artwork/firefox-02-styles.png",
+      "bytes": 238386,
+      "sha256": "d055c52817fdf0a95268c1506abc2e69b94de8a4f7a6910c6549204fafa19d2a"
     },
     {
-      "file": "store-artwork/firefox-03-controls.png",
+      "file": "store-artwork/firefox-03-coverage.png",
+      "bytes": 161853,
+      "sha256": "42e585b9c6cb5f923ccc46ba9e49c5d366f6976c0c5d34c60ec95536c5ec8635"
+    },
+    {
+      "file": "store-artwork/firefox-04-controls.png",
       "bytes": 110077,
       "sha256": "26f6f6e1025591694d4f007fc08fc5be8d5d147c524b1a80a79545db2c7c9315"
     },

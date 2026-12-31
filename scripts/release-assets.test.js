@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const { test } = require('node:test');
 const { unzipSync } = require('fflate');
 const {
@@ -147,7 +148,7 @@ test('all release bytes are deterministic and cannot be mixed with stale output'
 
 test('bundle verification rejects tampered bytes or a different source commit', t => {
   const directory = bundle(t);
-  assert.equal(verifyBundle(directory, TAG, COMMIT).size, 13);
+  assert.equal(verifyBundle(directory, TAG, COMMIT).size, 14);
   assert.throws(() => verifyBundle(directory, TAG, 'c'.repeat(40)), /commit differs/);
   fs.appendFileSync(path.join(directory, 'maskify.zip'), 'tampered');
   assert.throws(() => verifyBundle(directory, TAG, COMMIT), /size mismatch/);
@@ -158,17 +159,40 @@ test('upload fills partial releases, verifies the saved bytes, and retries witho
   const server = github();
   server.assets.set('maskify.zip', fs.readFileSync(path.join(directory, 'maskify.zip')));
   uploadAssets(REPO, TAG, COMMIT, directory, server.run);
-  assert.equal(server.assets.size, 13);
+  assert.equal(server.assets.size, 14);
   assert.equal(server.calls.filter(args => args[1] === 'upload').length, 1);
   uploadAssets(REPO, TAG, COMMIT, directory, server.run);
   assert.equal(server.calls.filter(args => args[1] === 'upload').length, 1);
   assert(!server.calls.flat().includes('--clobber'));
 });
 
+test('bundle verifier retains the previous three-frame attachment inventory and rejects mixed sets', t => {
+  const directory = bundle(t);
+  const provenancePath = path.join(directory, 'release-provenance.json');
+  const provenance = JSON.parse(fs.readFileSync(provenancePath));
+  fs.unlinkSync(path.join(directory, 'en-02-styles.png'));
+  for (const [current, previous] of [
+    ['en-03-coverage.png', 'en-02-coverage.png'],
+    ['en-04-controls.png', 'en-03-controls.png'],
+  ]) {
+    fs.renameSync(path.join(directory, current), path.join(directory, previous));
+    provenance.files.find(file => file.name === current).name = previous;
+  }
+  provenance.files = provenance.files.filter(file => file.name !== 'en-02-styles.png');
+  fs.writeFileSync(provenancePath, JSON.stringify(provenance, null, 2) + '\n');
+  const names = [...provenance.files.map(file => file.name), 'release-provenance.json'];
+  fs.writeFileSync(path.join(directory, 'SHA256SUMS'), names.map(name =>
+    `${createHash('sha256').update(fs.readFileSync(path.join(directory, name))).digest('hex')}  ${name}\n`).join(''));
+  assert.equal(verifyBundle(directory, TAG, COMMIT).size, 13);
+  provenance.files.push({ name: 'en-02-styles.png' });
+  fs.writeFileSync(provenancePath, JSON.stringify(provenance));
+  assert.throws(() => verifyBundle(directory, TAG, COMMIT), /Incomplete release inventory/);
+});
+
 test('conflicting historical assets and moved tags fail before any upload', t => {
   const directory = bundle(t);
   const server = github();
-  server.assets.set('en-03-controls.png', Buffer.from('different approved image'));
+  server.assets.set('en-04-controls.png', Buffer.from('different approved image'));
   assert.throws(() => uploadAssets(REPO, TAG, COMMIT, directory, server.run), /refusing to overwrite/);
   assert(!server.calls.some(args => args[1] === 'upload'));
   const moved = github({ commit: 'c'.repeat(40) });

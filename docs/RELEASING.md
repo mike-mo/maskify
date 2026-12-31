@@ -246,6 +246,11 @@ replacement is reconciled using the media procedure below. Passing tests use
 isolated simulated upload mappings; they do not prove that the real listing
 was updated. Do not copy fixture hashes into the live mapping.
 
+The approved set now has four frames per locale, including the three-look comparison.
+`amo/listing.json` retains all three live IDs and their original receipts unchanged.
+Its `pending_screenshots` field lists the four desired Firefox images and explicitly
+blocks automated planning before any old receipt paths are read.
+
 Edge screenshot upload is also unverified. The read-only check on 2026-12-29
 found no runs of the Edge publisher workflow, and the public listing could not
 be inspected sufficiently to verify its gallery. That does not rule out manual
@@ -652,6 +657,17 @@ old preview in the Developer Hub, then commit the verified new ID/hash/position
 mapping and captions. Do not guess IDs or silently drop a live screenshot.
 Unexpected caption changes require reconciling the recorded fingerprint or
 canonical caption with the owner before syncing.
+
+For this four-image change, the owner must upload `firefox-01-result.png`,
+`firefox-02-styles.png`, `firefox-03-coverage.png`, and `firefox-04-controls.png`
+from `store-artwork/` in AMO Developer Hub. Remove the three superseded gallery
+images, put the four new images in that order, add the English and Spanish captions
+from the generated listing pack, save, and inspect the processed listing.
+Then record the actual returned preview IDs, zero-based positions, uploaded-file
+SHA-256 hashes and verified initial caption fingerprints in `screenshots`.
+Preserve the old receipts in repository history, and clear `pending_screenshots`
+only after that reconciliation. No IDs or upload receipts have been invented for
+the new images; no portal or API write is part of local preparation.
 
 AMO updates are **not transactional**. A new version with sources can be created
 before a later metadata request fails, or a partial media update can persist.

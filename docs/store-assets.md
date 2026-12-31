@@ -77,7 +77,7 @@ No Maskify account is required. Masking does not depend on an external service.
 
 ### Objective and audience
 
-Create three screenshots for the browser extension listing. Help people who give
+Create four screenshots for the browser extension listing. Help people who give
 live demos, share their screen, or record walkthroughs understand what Maskify
 changes, where it works on a page, and how to use it.
 
@@ -127,7 +127,24 @@ illustrative transformation is `carol@team.example` to
 blurring the whole page, so the surrounding information remains readable. The
 comparison should explain the product even without reading the supporting copy.
 
-### Screenshot 2: The coverage
+### Screenshot 2: Three replacement looks
+
+**Headline:** Three ways to hide email addresses.
+
+**Composition:** Three equal panels show the same fictional people with the same
+email text size, blue color and shared left edge. **Realistic** disables the number
+and `***` options, **Marked** uses the default numbered `***` replacements, and
+**Pixelated** shows the real synthetic redaction renderer. The secondary labels
+name the actual settings: **Fake Names**, **Fake Names with `***`**, and **Redacted**.
+These are three visual results of two masking styles, not three popup modes.
+
+**Panel captions:** Looks like a real address. Shows it was replaced. Clearly hidden.
+
+The Spanish primary titles are **Realista**, **Marcado**, and **Pixelado**, with
+**Nombres ficticios**, **Nombres ficticios con `***`**, and **Censurado** below them.
+Use actual runtime output in all panels and leave clear space above the standard footer.
+
+### Screenshot 3: The coverage
 
 **Headline:** Email links and form fields, too.
 
@@ -153,7 +170,7 @@ The captions under the three areas are:
 fields and link destinations, not only ordinary paragraphs. Do not imply the form
 is safe to submit or that the source application's stored records were changed.
 
-### Screenshot 3: The controls
+### Screenshot 4: The controls
 
 **Headline:** Choose the replacement format.
 
@@ -198,7 +215,7 @@ person's initial. A custom domain does not create a working inbox or email alias
   must remain understandable without zooming. Produce separate localized images
   rather than putting English and Spanish copy on the same canvas.
 
-If only two screenshots are needed, use **1 and 3**: the transformation establishes
+If only two screenshots are needed, use **1 and 4**: the transformation establishes
 the value, and the popup explains how to use it.
 
 ### Implementation references
@@ -210,13 +227,20 @@ the value, and the popup explains how to use it.
 
 ### Finished bilingual set
 
-Each locale contains `01-result.png`, `02-coverage.png`, and `03-controls.png`.
+Each locale contains `01-result.png`, `02-styles.png`, `03-coverage.png`, and
+`04-controls.png`, numbered 1 / 4 through 4 / 4. Historical releases retain their
+original three-frame or legacy screenshot inventories.
+
+The capture-only fixture in `scripts/capture-fixture.js` selects the reviewed
+`jade47` / `ivan84` and `luisa96` / `javier23` replacements and independent synthetic
+pixel patterns in a temporary extension. Production randomness remains unchanged.
 Open `screenshots\index.html` for the complete gallery, or use `npm run preview`
 from `scripts` to serve it locally.
 
 1. **Result:** "Hide email addresses before you share." / "Oculta las direcciones de correo antes de compartir."
-2. **Coverage:** "Email links and form fields, too." / "También en enlaces y formularios."
-3. **Controls:** "Choose the replacement format." / "Elige el formato de los reemplazos."
+2. **Styles:** "Three ways to hide email addresses." / "Tres formas de ocultar correos electrónicos."
+3. **Coverage:** "Email links and form fields, too." / "También en enlaces y formularios."
+4. **Controls:** "Choose the replacement format." / "Elige el formato de los reemplazos."
 
 The shared footer reads "For screen sharing and recordings." / "Para compartir
 o grabar la pantalla." The reminder remains "Review the page before sharing." /
@@ -231,7 +255,7 @@ The only editable icon source is `icons\maskify.svg`. Generate every export with
 `npm --prefix scripts run icons`. Use `icons\maskify300x300.png` for the English
 and Spanish store logos. This matches Edge's recommended 300 x 300 size.
 
-When updating the store, replace the existing screenshots with the three files
+When updating the store, replace the existing screenshots with the four files
 for that language, update the description with the listing copy above, and
 replace or remove any promotional tiles that still show older branding.
 Publishing an extension package alone does not update these listing assets.

@@ -5,6 +5,12 @@ const path = require('node:path');
 
 const COMPOSED = [
   { key: 'result', file: '01-result.png', title: 'Mask emails before you share' },
+  { key: 'styles', file: '02-styles.png', title: 'Three ways to hide email addresses' },
+  { key: 'coverage', file: '03-coverage.png', title: 'Not just the text on the page' },
+  { key: 'controls', file: '04-controls.png', title: 'Choose how replacements look' },
+];
+const PREVIOUS_COMPOSED = [
+  COMPOSED[0],
   { key: 'coverage', file: '02-coverage.png', title: 'Not just the text on the page' },
   { key: 'controls', file: '03-controls.png', title: 'Choose how replacements look' },
 ];
@@ -19,8 +25,10 @@ function selectAssets(root) {
     .sort();
   if (!locales.includes('en')) throw new Error('English screenshots are required for release notes');
   const exists = (locale, file) => fs.existsSync(path.join(root, 'screenshots', locale, file));
-  const composed = locales.some(locale => COMPOSED.some(({ file }) => exists(locale, file)));
-  const frames = composed ? COMPOSED : LEGACY;
+  const modern = locales.some(locale => COMPOSED.slice(1).some(({ file }) => exists(locale, file)));
+  const previous = locales.some(locale => PREVIOUS_COMPOSED.slice(1).some(({ file }) => exists(locale, file)));
+  const composed = modern || previous || locales.some(locale => exists(locale, COMPOSED[0].file));
+  const frames = composed ? !modern && previous ? PREVIOUS_COMPOSED : COMPOSED : LEGACY;
   const missing = locales.flatMap(locale => frames
     .filter(({ file }) => !exists(locale, file))
     .map(({ file }) => `${locale}/${file}`));

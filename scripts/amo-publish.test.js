@@ -15,6 +15,7 @@ const {
 const { buildFirefox } = require('./firefox-package');
 const { makeArchive } = require('./extension-package');
 const { sourceHashes } = require('./store-assets');
+const { COMPOSED } = require('./release-screenshots');
 
 const ROOT = path.resolve(__dirname, '..');
 const COMMIT = 'a'.repeat(40);
@@ -43,6 +44,14 @@ function fixture(t, version = '1.3.0') {
   }
   // Model acknowledged uploads only inside the fake API fixture, never in the live receipt mapping.
   editListing(root, listing => {
+    const previous = listing.screenshots;
+    listing.pending_screenshots = [];
+    listing.screenshots = COMPOSED.map((frame, index) => ({
+      file: `store-artwork/firefox-${frame.file}`,
+      id: 443842 + index, initial_position: index,
+      uploaded_sha256: null,
+      initial_caption_sha256: previous[index]?.initial_caption_sha256 ?? 'a'.repeat(64),
+    }));
     for (const item of listing.screenshots) {
       if (item.id !== null) {
         item.uploaded_sha256 = createHash('sha256')
@@ -69,6 +78,14 @@ function editListing(root, change) {
   change(listing);
   fs.writeFileSync(file, JSON.stringify(listing));
 }
+
+test('the changed canonical gallery blocks planning without altering live receipts', () => {
+  const listing = JSON.parse(fs.readFileSync(path.join(ROOT, 'amo', 'listing.json')));
+  assert.deepEqual(listing.screenshots.map(item => item.id), [443842, 443843, 443844]);
+  assert.deepEqual(listing.pending_screenshots, COMPOSED.map(frame => `store-artwork/firefox-${frame.file}`));
+  const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'))).version;
+  assert.throws(() => createPlan(ROOT, COMMIT, version), /AMO gallery reconciliation pending/);
+});
 
 function apiFixture(plan, { version = '1.3.0', status = 'public', existingSource = true } = {}) {
   const calls = [];
@@ -177,7 +194,7 @@ test('offline plan uses canonical bilingual copy, policy, license, ordered media
   assert.deepEqual(plan.listing.support_email, { 'en-US': null, 'es-ES': null });
   assert.equal(plan.listing.is_experimental, false);
   assert.equal(plan.listing.requires_payment, false);
-  assert.deepEqual(plan.previews.map(item => item.id), [443842, 443843, 443844]);
+  assert.deepEqual(plan.previews.map(item => item.id), [443842, 443843, 443844, 443845]);
   assert.equal(plan.version_payload.custom_license.text['en-US'],
     fs.readFileSync(path.join(ROOT, 'LICENSE'), 'utf8').replace(/\r\n/g, '\n').trimEnd());
   assert(plan.policy.privacy_policy['en-US'].endsWith(
@@ -186,7 +203,7 @@ test('offline plan uses canonical bilingual copy, policy, license, ordered media
   assert.deepEqual(Object.keys(plan.version_payload.release_notes), ['en-US']);
   assert.equal(plan.version_payload.release_notes['en-US'].split('\n')[0], 'Initial Firefox release of Maskify.');
   assert(plan.version_payload.approval_notes.includes('Initial Firefox release of Maskify 1.3.0.'));
-  assert.deepEqual(plan.previews.map(item => item.position), [0, 1, 2]);
+  assert.deepEqual(plan.previews.map(item => item.position), [0, 1, 2, 3]);
   for (const [index, preview] of plan.previews.entries()) {
     assert(files.get(preview.file));
     assert.equal(preview.position, index);
@@ -384,10 +401,10 @@ test('sync modifies bilingual metadata and existing captions, not package bytes 
   api.setPackages(bundle.files);
   await applyPlan(bundle, 'sync', `maskify:sync:1.3.0:${COMMIT}`, api.request, api);
   assert.equal(api.calls.filter(call => call.method === 'POST').length, 0);
-  assert.equal(api.mutations.filter(call => call.endpoint.includes('previews/')).length, 3);
+  assert.equal(api.mutations.filter(call => call.endpoint.includes('previews/')).length, 4);
   assert(!api.mutations.some(call => call.payload?.has?.('source') || call.payload?.has?.('upload')));
   assert.equal(api.receipts.at(-1).stage, 'complete');
-  assert.equal(api.imageChecks.length, 6);
+  assert.equal(api.imageChecks.length, 8);
   assert.deepEqual(api.versions[0].compatibility, { firefox: { min: '140.0', max: '*' } });
 });
 
@@ -499,10 +516,10 @@ test('partial metadata failure leaves a version/source receipt and never retries
 test('known preview images are never reuploaded; explicitly new ones return IDs in durable receipts', async t => {
   const root = fixture(t);
   editListing(root, listing => {
-    listing.screenshots[2].id = null;
-    listing.screenshots[2].initial_position = null;
-    listing.screenshots[2].uploaded_sha256 = null;
-    listing.screenshots[2].initial_caption_sha256 = null;
+    listing.screenshots.at(-1).id = null;
+    listing.screenshots.at(-1).initial_position = null;
+    listing.screenshots.at(-1).uploaded_sha256 = null;
+    listing.screenshots.at(-1).initial_caption_sha256 = null;
   });
   const bundle = createPlan(root, COMMIT, '1.3.0');
   const api = apiFixture(bundle.plan);
@@ -517,7 +534,7 @@ test('known preview images are never reuploaded; explicitly new ones return IDs 
 test('a newly created preview can be adopted after its separate caption update fails', async t => {
   const root = fixture(t);
   editListing(root, listing => {
-    Object.assign(listing.screenshots[2], {
+    Object.assign(listing.screenshots.at(-1), {
       id: null, initial_position: null, uploaded_sha256: null, initial_caption_sha256: null,
     });
   });
@@ -530,7 +547,7 @@ test('a newly created preview can be adopted after its separate caption update f
   await assert.rejects(applyPlan(bundle, 'sync', `maskify:sync:1.3.0:${COMMIT}`, request, api), /Caption update failed/);
   const created = api.receipts.find(event => event.stage === 'preview-created');
   editListing(root, listing => {
-    Object.assign(listing.screenshots[2], {
+    Object.assign(listing.screenshots.at(-1), {
       id: created.id, initial_position: created.initial_position,
       uploaded_sha256: created.uploaded_sha256, initial_caption_sha256: created.initial_caption_sha256,
     });
