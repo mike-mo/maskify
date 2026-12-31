@@ -63,6 +63,7 @@ function artworkSources(root = ROOT) {
   const files = [...new Set([
     ...runtimeFiles(root), 'icons/maskify.svg', 'icons/maskify300x300.png',
     'scripts/copy.json', 'scripts/screenshot.js', 'scripts/capture-fixture.js', 'scripts/templates.js',
+    'scripts/release-screenshots.js',
     'scripts/demo.css', 'scripts/composition.css', 'scripts/assets/Manrope.ttf',
     'scripts/store-templates.js', 'scripts/store-compositions.css',
     ...LANGS.flatMap(lang => COMPOSED.map(frame => `screenshots/${lang}/${frame.file}`)),

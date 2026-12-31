@@ -89,6 +89,14 @@ test('all runtime inputs, added files and modified approved image bytes fail clo
   assert.throws(() => verifyArtwork(root), /approved artwork bytes differ/);
 });
 
+test('reordering screenshot frames invalidates artwork source approval', t => {
+  const root = sourceFixture(t);
+  const target = path.join(root, 'scripts', 'release-screenshots.js');
+  fs.copyFileSync(path.join(ROOT, 'scripts', 'release-screenshots.js'), target);
+  fs.appendFileSync(target, '\nCOMPOSED.reverse();\n');
+  assert.throws(() => verifyArtwork(root), /Artwork source inputs changed/);
+});
+
 test('shared privacy text is derived from canonical HTML and unsupported markup fails explicitly', t => {
   const root = sourceFixture(t);
   const canonical = policyText(root);

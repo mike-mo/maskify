@@ -202,6 +202,48 @@ test('post-click persistence checks await reads, poll false values and reject mi
   }
 });
 
+test('the real popup preview matches its monospace font and accent color in both themes', async () => {
+  const root = path.resolve(__dirname, '..');
+  const messages = JSON.parse(fs.readFileSync(path.join(root, '_locales', 'en', 'messages.json')));
+  const browser = await chromium.launch({ channel: 'chromium', headless: true });
+  try {
+    for (const colorScheme of ['light', 'dark']) {
+      const page = await browser.newPage({ colorScheme });
+      await page.setContent(fs.readFileSync(path.join(root, 'popup', 'popup.html'), 'utf8')
+        .replace(/<script[\s\S]*?<\/script>/g, ''));
+      await page.evaluate(messages => {
+        window.chrome = {
+          i18n: { getMessage: key => messages[key].message },
+          storage: { sync: { get: (defaults, callback) => callback(defaults) } },
+        };
+      }, messages);
+      for (const file of ['data/domain-utils.js', 'data/redaction.js', 'popup/popup.js']) {
+        await page.addScriptTag({ path: path.join(root, file) });
+      }
+      await page.evaluate(() => document.dispatchEvent(new Event('DOMContentLoaded')));
+      await page.locator('#maskingStyle').selectOption('redacted');
+      const style = await page.locator('#previewAddress').evaluate(host => {
+        const context = getComputedStyle(host);
+        const tile = getComputedStyle(host.firstElementChild);
+        return { hostFont: context.fontFamily, hostSize: context.fontSize, hostColor: context.color,
+          tileFont: tile.fontFamily, tileSize: tile.fontSize,
+          text: host.textContent, pattern: host.firstElementChild.style.backgroundImage };
+      });
+      assert.equal(style.text, '########');
+      assert.equal(style.tileFont, style.hostFont);
+      assert.equal(style.tileSize, style.hostSize);
+      const expectedColor = style.hostColor.match(/\d+/g).slice(0, 3).map(Number);
+      const colors = Array.from(style.pattern.matchAll(/rgba?\((\d+),\s*(\d+),\s*(\d+)/g),
+        match => match.slice(1, 4).map(Number));
+      assert(colors.length > 0);
+      for (const color of colors) assert.deepEqual(color, expectedColor);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 test('localized UI copy has matching keys, valid descriptions, and English HTML fallbacks', () => {
   const root = path.resolve(__dirname, '..');
   const en = JSON.parse(fs.readFileSync(path.join(root, '_locales', 'en', 'messages.json'), 'utf8'));
